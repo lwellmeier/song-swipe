@@ -192,9 +192,8 @@ export class SpotifyAPI {
     filters: TrackFilters = {},
     limit: number = 20
   ): Promise<SpotifyTrack[]> {
-    // Build params with all strings for URLSearchParams
-    const params: Record<string, string> = {
-      limit: Math.min(limit, 100).toString(), // Max 100 for recommendations
+    // Build params object for axios (will be URL encoded automatically)
+    const params: any = {
       market: 'US',
     };
 
@@ -213,19 +212,26 @@ export class SpotifyAPI {
       throw new Error('At least one seed (track, artist, or genre) is required for recommendations');
     }
 
-    // Add popularity filters as strings
-    if (filters.popularityMin !== undefined) {
-      params.min_popularity = filters.popularityMin.toString();
-    }
-    if (filters.popularityMax !== undefined) {
-      params.max_popularity = filters.popularityMax.toString();
+    // Only add limit if it's reasonable (1-100), default is 20 on Spotify side
+    const finalLimit = Math.min(Math.max(limit, 1), 100);
+    if (finalLimit !== 20) { // Only add if not default
+      params.limit = finalLimit;
     }
 
-    const queryParams = new URLSearchParams(params);
+    // Add popularity filters as integers (Spotify expects 0-100)
+    if (filters.popularityMin !== undefined && filters.popularityMin >= 0 && filters.popularityMin <= 100) {
+      params.min_popularity = filters.popularityMin;
+    }
+    if (filters.popularityMax !== undefined && filters.popularityMax >= 0 && filters.popularityMax <= 100) {
+      params.max_popularity = filters.popularityMax;
+    }
+
+    console.log('Calling recommendations with params:', JSON.stringify(params));
 
     const response = await axios.get(
-      `${SPOTIFY_API_BASE}/recommendations?${queryParams}`,
+      `${SPOTIFY_API_BASE}/recommendations`,
       {
+        params, // Let axios handle URL encoding
         headers: {
           Authorization: `Bearer ${this.accessToken}`,
         },
