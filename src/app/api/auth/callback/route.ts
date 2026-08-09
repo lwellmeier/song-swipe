@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
           display_name: spotifyUser.display_name,
           email: spotifyUser.email,
           profile_image_url: spotifyUser.images?.[0]?.url || null,
-        })
+        } as any)
         .select()
         .single();
 
