@@ -13,7 +13,7 @@ export interface Database {
         Row: {
           id: string
           user_id: string
-          spotify_id: string | null
+          spotify_id: string
           display_name: string | null
           email: string | null
           profile_image_url: string | null
@@ -23,8 +23,8 @@ export interface Database {
         }
         Insert: {
           id?: string
-          user_id: string
-          spotify_id?: string | null
+          user_id?: string
+          spotify_id: string
           display_name?: string | null
           email?: string | null
           profile_image_url?: string | null
@@ -35,7 +35,7 @@ export interface Database {
         Update: {
           id?: string
           user_id?: string
-          spotify_id?: string | null
+          spotify_id?: string
           display_name?: string | null
           email?: string | null
           profile_image_url?: string | null
