@@ -153,7 +153,23 @@ export default function SettingsPage() {
       const { data: userData } = await supabase
         .from('profiles')
         .select('user_id')
-    
+        .eq('spotify_id', spotifyUserId)
+        .maybeSingle();
+
+      if (!userData) return;
+
+      await supabase
+        .from('swipe_history')
+        .delete()
+        .eq('user_id', (userData as any).user_id);
+
+      loadStats();
+      alert('History cleared successfully!');
+    } catch (error) {
+      console.error('Error clearing history:', error);
+      alert('Failed to clear history');
+    }
+  };
 
   const handleSelectPlaylist = async (playlistId: string) => {
     try {
@@ -200,22 +216,6 @@ export default function SettingsPage() {
       alert('Failed to create playlist');
     } finally {
       setIsCreatingPlaylist(false);
-    }
-  };    .eq('spotify_id', spotifyUserId)
-        .maybeSingle();
-
-      if (!userData) return;
-
-      await supabase
-        .from('swipe_history')
-        .delete()
-        .eq('user_id', (userData as any).user_id);
-
-      loadStats();
-      alert('History cleared successfully!');
-    } catch (error) {
-      console.error('Error clearing history:', error);
-      alert('Failed to clear history');
     }
   };
 
@@ -276,7 +276,10 @@ export default function SettingsPage() {
               </h3>
               <p className="text-gray-400">{profile?.email}</p>
             </div>
-          </div>Management Section */}
+          </div>
+        </div>
+
+        {/* Playlist Management Section */}
         <div className="bg-gray-800 rounded-2xl p-6 mb-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-4">
