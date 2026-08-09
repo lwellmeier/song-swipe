@@ -127,34 +127,51 @@ export default function DiscoverPage() {
   const handleSwipe = async (direction: 'left' | 'right') => {
     const currentTrack = tracks[currentIndex];
     
-    if (!currentTrack || !userId) return;
+    if (!currentTrack || !userId) {
+      console.warn('⚠️ Cannot swipe: missing track or userId');
+      return;
+    }
+
+    console.log('💫 Swiping', direction, ':', currentTrack.name);
 
     // Save to swipe history in Supabase
     try {
-      const { data: userData } = await supabase
+      const { data: userData, error: fetchError } = await supabase
         .from('profiles')
         .select('user_id')
         .eq('spotify_id', userId)
-        .single();
+        .maybeSingle();
 
-      if (userData) {
-        const { error } = await supabase.from('swipe_history').insert({
-          user_id: (userData as any).user_id,
-          track_id: currentTrack.id,
-          track_name: currentTrack.name,
-          artist_name: currentTrack.artists.map(a => a.name).join(', '),
-          album_name: currentTrack.album.name,
-          album_image_url: currentTrack.album.images[0]?.url,
-          preview_url: currentTrack.preview_url,
-          swipe_direction: direction,
-          release_year: parseInt(currentTrack.album.release_date.split('-')[0]),
-        } as any);
+      if (fetchError) {
+        console.error('❌ Error fetching user profile:', fetchError);
+        return;
+      }
+
+      if (!userData) {
+        console.error('❌ No profile found for spotify_id:', userId);
+        console.log('💡 Try logging out and back in to recreate profile');
+        return;
+      }
+
+      console.log('👤 User ID found:', (userData as any).user_id);
+
+      const { error: insertError } = await supabase.from('swipe_history').insert({
+        user_id: (userData as any).user_id,
+        track_id: currentTrack.id,
+        track_name: currentTrack.name,
+        artist_name: currentTrack.artists.map(a => a.name).join(', '),
+        album_name: currentTrack.album.name,
+        album_image_url: currentTrack.album.images[0]?.url,
+        preview_url: currentTrack.preview_url,
+        swipe_direction: direction,
+        release_year: parseInt(currentTrack.album.release_date.split('-')[0]),
+      } as any);
         
-        if (error) {
-          console.error('Error saving to history:', error);
-        } else {
-          console.log('✅ Saved to history:', direction, currentTrack.name);
-        }
+      if (insertError) {
+        console.error('❌ Error saving to history:', insertError);
+        console.error('Details:', JSON.stringify(insertError, null, 2));
+      } else {
+        console.log('✅ Saved to history:', direction, currentTrack.name);
       }
 
       // If swiped right, add to Spotify playlist
@@ -162,7 +179,7 @@ export default function DiscoverPage() {
         await addToPlaylist(currentTrack);
       }
     } catch (error) {
-      console.error('Error saving swipe:', error);
+      console.error('❌ Exception saving swipe:', error);
     }
 
     // Move to next track

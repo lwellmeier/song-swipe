@@ -1,9 +1,8 @@
 -- Create profiles table
--- Note: user_id is a UUID used internally, not referencing auth.users
--- since we use Spotify OAuth directly
+-- Note: user_id is auto-generated UUID, spotify_id is the unique identifier
 CREATE TABLE profiles (
   id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-  user_id UUID NOT NULL,
+  user_id UUID DEFAULT gen_random_uuid() NOT NULL,
   spotify_id TEXT UNIQUE NOT NULL,
   display_name TEXT,
   email TEXT,

@@ -1,7 +1,10 @@
 -- Migration: Fix schema to work with Spotify OAuth (not Supabase Auth)
 -- This removes the dependency on auth.users and simplifies policies
 
--- Step 1: Drop existing foreign key constraints
+-- Step 1: Make user_id auto-generate in profiles table
+ALTER TABLE profiles ALTER COLUMN user_id SET DEFAULT gen_random_uuid();
+
+-- Step 2: Drop existing foreign key constraints
 ALTER TABLE swipe_history DROP CONSTRAINT IF EXISTS swipe_history_user_id_fkey;
 ALTER TABLE filter_preferences DROP CONSTRAINT IF EXISTS filter_preferences_user_id_fkey;
 ALTER TABLE profiles DROP CONSTRAINT IF EXISTS profiles_user_id_fkey;
