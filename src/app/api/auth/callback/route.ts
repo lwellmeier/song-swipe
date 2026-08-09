@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import SpotifyAPI from '@/lib/spotify';
 import { supabase } from '@/lib/supabase';
+import type { Database } from '@/lib/database.types';
+
+type ProfileInsert = Database['public']['Tables']['profiles']['Insert'];
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -33,14 +36,16 @@ export async function GET(request: NextRequest) {
     }
 
     if (!existingProfile) {
-      console.log('📝 Creating new profile...');
-      
-      // Let the database generate user_id with gen_random_uuid()
+      consolprofileData: ProfileInsert = {
+        spotify_id: spotifyUser.id,
+        display_name: spotifyUser.display_name,
+        email: spotifyUser.email,
+        profile_image_url: spotifyUser.images?.[0]?.url || null,
+      };
+
       const { data: newProfile, error: insertError } = await supabase
         .from('profiles')
-        .insert({
-          spotify_id: spotifyUser.id,
-          display_name: spotifyUser.display_name,
+        .insert(profileData display_name: spotifyUser.display_name,
           email: spotifyUser.email,
           profile_image_url: spotifyUser.images?.[0]?.url || null,
         })
