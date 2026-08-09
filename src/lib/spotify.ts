@@ -42,6 +42,7 @@ export class SpotifyAPI {
     const scopes = [
       'user-read-private',
       'user-read-email',
+      'user-top-read',
       'playlist-modify-public',
       'playlist-modify-private',
       'user-library-read',
