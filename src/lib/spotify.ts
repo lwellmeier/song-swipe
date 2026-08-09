@@ -132,7 +132,7 @@ export class SpotifyAPI {
   }
 
   // Search for tracks with filters
-  async searchTracks(filters: TrackFilters = {}, defaultLimit: number = 30): Promise<SpotifyTrack[]> {
+  async searchTracks(filters: TrackFilters = {}, defaultLimit: number = 10): Promise<SpotifyTrack[]> {
     // Build a more flexible query
     let queryParts: string[] = [];
     
