@@ -35,14 +35,17 @@ export async function GET(request: NextRequest) {
         seedArtists,
         undefined,
         { popularityMin: 20 }, // Include some lesser-known tracks
-        50
+        30
       );
-    } catch (error) {
+      console.log('Successfully got personalized recommendations');
+    } catch (error: any) {
+      console.log('Personalized recommendations failed:', error.response?.data || error.message);
       // Fallback to search with artist names
       const artistNames = topArtists.slice(0, 3).map((a: any) => a.name);
       const artistQuery = artistNames[0]; // Use top artist
       
-      tracks = await spotifyAPI.searchTracks({ artist: artistQuery }, 50);
+      tracks = await spotifyAPI.searchTracks({ artist: artistQuery }, 30);
+      console.log('Using search fallback with artist:', artistQuery);
     }
 
     return NextResponse.json({ 
@@ -55,9 +58,11 @@ export async function GET(request: NextRequest) {
     });
   } catch (error: any) {
     console.error('Error getting personalized tracks:', error);
+    console.error('Spotify API error:', error.response?.data);
     return NextResponse.json({ 
       error: 'Failed to get personalized tracks',
-      details: error.message 
+      details: error.response?.data?.error?.message || error.message,
+      statusCode: error.response?.status
     }, { status: 500 });
   }
 }

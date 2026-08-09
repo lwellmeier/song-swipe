@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
             seedArtists.length > 0 ? seedArtists : undefined,
             undefined,
             filters,
-            50
+            30
           );
           method = 'recommendations-with-user-seeds';
           console.log('Successfully got recommendations with user seeds');
@@ -48,7 +48,7 @@ export async function POST(request: NextRequest) {
       console.log('Using search fallback due to:', error.message);
       
       // Fallback to search
-      tracks = await spotifyAPI.searchTracks(filters, 50);
+      tracks = await spotifyAPI.searchTracks(filters, 30);
       method = 'search-fallback';
       console.log(`Successfully got ${tracks.length} tracks via search`);
     }

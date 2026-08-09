@@ -192,8 +192,9 @@ export class SpotifyAPI {
     filters: TrackFilters = {},
     limit: number = 20
   ): Promise<SpotifyTrack[]> {
-    const params: any = {
-      limit: limit.toString(),
+    // Build params with all strings for URLSearchParams
+    const params: Record<string, string> = {
+      limit: Math.min(limit, 100).toString(), // Max 100 for recommendations
       market: 'US',
     };
 
@@ -212,11 +213,12 @@ export class SpotifyAPI {
       throw new Error('At least one seed (track, artist, or genre) is required for recommendations');
     }
 
+    // Add popularity filters as strings
     if (filters.popularityMin !== undefined) {
-      params.min_popularity = filters.popularityMin;
+      params.min_popularity = filters.popularityMin.toString();
     }
     if (filters.popularityMax !== undefined) {
-      params.max_popularity = filters.popularityMax;
+      params.max_popularity = filters.popularityMax.toString();
     }
 
     const queryParams = new URLSearchParams(params);
