@@ -44,12 +44,15 @@ export default function SettingsPage() {
         .from('profiles')
         .select('*')
         .eq('spotify_id', spotifyUserId)
-        .single();
+        .maybeSingle();
 
       if (error) {
         console.error('Error loading profile:', error);
-      } else {
+      } else if (data) {
         setProfile(data);
+      } else {
+        console.warn('No profile found for user:', spotifyUserId);
+        // Profile doesn't exist yet - this shouldn't happen but handle it gracefully
       }
     } catch (error) {
       console.error('Error loading profile:', error);
