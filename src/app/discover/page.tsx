@@ -129,7 +129,7 @@ export default function DiscoverPage() {
     
     if (!currentTrack || !userId) return;
 
-    // Save to swipe history
+    // Save to swipe history in Supabase
     try {
       const { data: userData } = await supabase
         .from('profiles')
@@ -138,7 +138,7 @@ export default function DiscoverPage() {
         .single();
 
       if (userData) {
-        await supabase.from('swipe_history').insert({
+        const { error } = await supabase.from('swipe_history').insert({
           user_id: (userData as any).user_id,
           track_id: currentTrack.id,
           track_name: currentTrack.name,
@@ -149,9 +149,15 @@ export default function DiscoverPage() {
           swipe_direction: direction,
           release_year: parseInt(currentTrack.album.release_date.split('-')[0]),
         } as any);
+        
+        if (error) {
+          console.error('Error saving to history:', error);
+        } else {
+          console.log('✅ Saved to history:', direction, currentTrack.name);
+        }
       }
 
-      // If swiped right, add to playlist
+      // If swiped right, add to Spotify playlist
       if (direction === 'right') {
         await addToPlaylist(currentTrack);
       }

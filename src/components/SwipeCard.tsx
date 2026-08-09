@@ -12,7 +12,6 @@ interface SwipeCardProps {
 }
 
 export default function SwipeCard({ track, onSwipe, onPlayPreview }: SwipeCardProps) {
-  const [isPlaying, setIsPlaying] = useState(false);
   const x = useMotionValue(0);
   const rotate = useTransform(x, [-200, 200], [-30, 30]);
   const opacity = useTransform(x, [-200, -100, 0, 100, 200], [0, 1, 1, 1, 0]);
@@ -26,7 +25,6 @@ export default function SwipeCard({ track, onSwipe, onPlayPreview }: SwipeCardPr
 
   const handlePlayPreview = () => {
     if (track.preview_url && onPlayPreview) {
-      setIsPlaying(!isPlaying);
       onPlayPreview(track.preview_url);
     }
   };
@@ -53,14 +51,22 @@ export default function SwipeCard({ track, onSwipe, onPlayPreview }: SwipeCardPr
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
           
-          {/* Play Button */}
+          {/* Play Button - Click to preview track */}
           {track.preview_url && (
             <button
               onClick={handlePlayPreview}
-              className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-green-500 hover:bg-green-600 rounded-full p-6 transition-all hover:scale-110"
+              className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-green-500 hover:bg-green-600 rounded-full p-6 transition-all hover:scale-110 shadow-2xl"
+              title="Play 30s preview"
             >
               <Play className="w-8 h-8 text-white fill-white" />
             </button>
+          )}
+          
+          {/* No Preview Available */}
+          {!track.preview_url && (
+            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-gray-700/50 rounded-full px-6 py-3">
+              <p className="text-white text-sm font-medium">No preview available</p>
+            </div>
           )}
 
           {/* Spotify Link */}
