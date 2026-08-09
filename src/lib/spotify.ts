@@ -130,24 +130,28 @@ export class SpotifyAPI {
 
   // Search for tracks with filters
   async searchTracks(filters: TrackFilters = {}, limit: number = 20): Promise<SpotifyTrack[]> {
-    let query = 'track:*';
-
+    // Build a more flexible query
+    let queryParts: string[] = [];
+    
     if (filters.genre) {
-      query = `genre:${filters.genre}`;
+      queryParts.push(`genre:"${filters.genre}"`);
     }
 
     if (filters.yearMin && filters.yearMax) {
-      query += ` year:${filters.yearMin}-${filters.yearMax}`;
+      queryParts.push(`year:${filters.yearMin}-${filters.yearMax}`);
     } else if (filters.yearMin) {
-      query += ` year:${filters.yearMin}-${new Date().getFullYear()}`;
+      queryParts.push(`year:${filters.yearMin}-${new Date().getFullYear()}`);
     } else if (filters.yearMax) {
-      query += ` year:1900-${filters.yearMax}`;
+      queryParts.push(`year:1900-${filters.yearMax}`);
     }
+
+    // If no filters, search for popular tracks
+    let query = queryParts.length > 0 ? queryParts.join(' ') : 'year:2020-2024';
 
     const params = new URLSearchParams({
       q: query,
       type: 'track',
-      limit: limit.toString(),
+      limit: Math.min(limit, 50).toString(),
       market: 'US',
     });
 

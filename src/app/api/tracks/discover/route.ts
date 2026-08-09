@@ -40,19 +40,17 @@ export async function POST(request: NextRequest) {
         filters,
         50
       );
-    } catch (topTracksError) {
-      console.log('Could not get user top tracks/artists, using fallback', topTracksError);
+    } catch (topTracksError: any) {
+      console.log('Could not get recommendations, using search fallback', topTracksError.message);
       
-      // Fallback: Use genre-based search or popular tracks
-      const fallbackGenres = filters?.genre ? [filters.genre] : ['pop', 'rock', 'indie'];
-      
-      tracks = await spotifyAPI.getRecommendations(
-        undefined,
-        undefined,
-        fallbackGenres.slice(0, 5),
-        filters,
-        50
-      );
+      // Fallback: Use search instead of recommendations
+      try {
+        tracks = await spotifyAPI.searchTracks(filters, 50);
+      } catch (searchError: any) {
+        console.error('Search fallback also failed:', searchError.message);
+        // Last resort: return empty array or throw
+        throw new Error('All track discovery methods failed');
+      }
     }
 
     return NextResponse.json({ tracks });
