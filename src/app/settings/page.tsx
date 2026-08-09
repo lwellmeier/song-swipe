@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
-import { ArrowLeft, User, Music, ExternalLink, Trash2 } from 'lucide-react';
+import { ArrowLeft, User, Music, ExternalLink, Trash2, Plus, Check } from 'lucide-react';
 
 interface UserProfile {
   spotify_id: string;
@@ -13,20 +13,47 @@ interface UserProfile {
   playlist_id: string | null;
 }
 
+interface SpotifyPlaylist {
+  id: string;
+  name: string;
+  images: Array<{ url: string }>;
+  tracks: { total: number };
+}
+
 export default function SettingsPage() {
   const router = useRouter();
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [playlists, setPlaylists] = useState<SpotifyPlaylist[]>([]);
   const [stats, setStats] = useState({
     totalSwipes: 0,
     likedTracks: 0,
     passedTracks: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [isPlaylistsLoading, setIsPlaylistsLoading] = useState(false);
+  const [showPlaylistSelector, setShowPlaylistSelector] = useState(false);
+  const [isCreatingPlaylist, setIsCreatingPlaylist] = useState(false);
 
   useEffect(() => {
     loadProfile();
     loadStats();
+    loadPlaylists();
   }, []);
+
+  const loadPlaylists = async () => {
+    setIsPlaylistsLoading(true);
+    try {
+      const response = await fetch('/api/playlists');
+      if (response.ok) {
+        const data = await response.json();
+        setPlaylists(data.playlists || []);
+      }
+    } catch (error) {
+      console.error('Error loading playlists:', error);
+    } finally {
+      setIsPlaylistsLoading(false);
+    }
+  };
 
   const loadProfile = async () => {
     try {
@@ -126,7 +153,55 @@ export default function SettingsPage() {
       const { data: userData } = await supabase
         .from('profiles')
         .select('user_id')
-        .eq('spotify_id', spotifyUserId)
+    
+
+  const handleSelectPlaylist = async (playlistId: string) => {
+    try {
+      const response = await fetch('/api/playlists/select', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playlistId }),
+      });
+
+      if (response.ok) {
+        setProfile({ ...profile!, playlist_id: playlistId });
+        setShowPlaylistSelector(false);
+        alert('Playlist selected successfully!');
+      } else {
+        alert('Failed to select playlist');
+      }
+    } catch (error) {
+      console.error('Error selecting playlist:', error);
+      alert('Failed to select playlist');
+    }
+  };
+
+  const handleCreateNewPlaylist = async () => {
+    setIsCreatingPlaylist(true);
+    try {
+      const response = await fetch('/api/playlists', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: 'SongSwipe Discoveries',
+          description: 'Songs I discovered on SongSwipe',
+        }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        await handleSelectPlaylist(data.playlist.id);
+        await loadPlaylists();
+      } else {
+        alert('Failed to create playlist');
+      }
+    } catch (error) {
+      console.error('Error creating playlist:', error);
+      alert('Failed to create playlist');
+    } finally {
+      setIsCreatingPlaylist(false);
+    }
+  };    .eq('spotify_id', spotifyUserId)
         .maybeSingle();
 
       if (!userData) return;
@@ -201,7 +276,98 @@ export default function SettingsPage() {
               </h3>
               <p className="text-gray-400">{profile?.email}</p>
             </div>
+          </div>Management Section */}
+        <div className="bg-gray-800 rounded-2xl p-6 mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-4">
+              <Music className="w-6 h-6 text-green-500" />
+              <h2 className="text-xl font-bold text-white">Liked Songs Playlist</h2>
+            </div>
+            <button
+              onClick={() => setShowPlaylistSelector(!showPlaylistSelector)}
+              className="text-sm text-green-500 hover:text-green-400 font-semibold"
+            >
+              {profile?.playlist_id ? 'Change' : 'Select'}
+            </button>
           </div>
+
+          {profile?.playlist_id && !showPlaylistSelector && (
+            <a
+              href={`https://open.spotify.com/playlist/${profile.playlist_id}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between bg-gray-700 hover:bg-gray-600 rounded-lg p-4 transition-colors"
+            >
+              <div>
+                <div className="font-semibold text-white">Current Playlist</div>
+                <div className="text-sm text-gray-400">Liked tracks saved here</div>
+              </div>
+              <ExternalLink className="w-5 h-5 text-gray-400" />
+            </a>
+          )}
+
+          {!profile?.playlist_id && !showPlaylistSelector && (
+            <div className="text-center py-6">
+              <p className="text-gray-400 mb-4">No playlist selected yet</p>
+              <button
+                onClick={() => setShowPlaylistSelector(true)}
+                className="px-6 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg font-semibold transition-colors"
+              >
+                Choose Playlist
+              </button>
+            </div>
+          )}
+
+          {showPlaylistSelector && (
+            <div className="space-y-3">
+              <button
+                onClick={handleCreateNewPlaylist}
+                disabled={isCreatingPlaylist}
+                className="w-full flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 disabled:bg-gray-600 text-white py-3 rounded-lg font-semibold transition-colors"
+              >
+                <Plus className="w-5 h-5" />
+                {isCreatingPlaylist ? 'Creating...' : 'Create New Playlist'}
+              </button>
+
+              {isPlaylistsLoading ? (
+                <div className="text-center py-4 text-gray-400">Loading playlists...</div>
+              ) : (
+                <div className="max-h-64 overflow-y-auto space-y-2">
+                  {playlists.map((playlist) => (
+                    <button
+                      key={playlist.id}
+                      onClick={() => handleSelectPlaylist(playlist.id)}
+                      className="w-full flex items-center justify-between bg-gray-700 hover:bg-gray-600 rounded-lg p-3 transition-colors text-left"
+                    >
+                      <div className="flex items-center gap-3 flex-1 min-w-0">
+                        {playlist.images[0] ? (
+                          <img
+                            src={playlist.images[0].url}
+                            alt={playlist.name}
+                            className="w-12 h-12 rounded"
+                          />
+                        ) : (
+                          <div className="w-12 h-12 bg-gray-600 rounded flex items-center justify-center">
+                            <Music className="w-6 h-6 text-gray-400" />
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="font-semibold text-white truncate">{playlist.name}</div>
+                          <div className="text-sm text-gray-400">{playlist.tracks.total} tracks</div>
+                        </div>
+                      </div>
+                      {profile?.playlist_id === playlist.id && (
+                        <Check className="w-5 h-5 text-green-500 flex-shrink-0" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Playlist 
         </div>
 
         {/* Stats Section */}

@@ -29,6 +29,7 @@ export interface TrackFilters {
   popularityMax?: number;
   limit?: number;
   market?: string;
+  offset?: number;
 }
 
 export class SpotifyAPI {
@@ -139,6 +140,7 @@ export class SpotifyAPI {
     // Use filter limit if provided, otherwise use defaultLimit
     const limit = filters.limit || defaultLimit;
     const market = filters.market || 'US';
+    const offset = filters.offset || 0;
     
     if (filters.genre) {
       queryParts.push(`genre:"${filters.genre}"`);
@@ -165,6 +167,7 @@ export class SpotifyAPI {
       type: 'track',
       limit: Math.min(limit, 50),
       market: market,
+      offset: offset,
     };
 
     console.log('Calling search with params:', JSON.stringify(params));
@@ -320,6 +323,18 @@ export class SpotifyAPI {
   async getUserTopArtists(limit: number = 10): Promise<any[]> {
     const response = await axios.get(
       `${SPOTIFY_API_BASE}/me/top/artists?limit=${limit}`,
+      {
+        headers: {
+          Authorization: `Bearer ${this.accessToken}`,
+        },
+      }
+    );
+    return response.data.items;
+  }
+  // Get user's playlists
+  async getUserPlaylists(limit: number = 50): Promise<any[]> {
+    const response = await axios.get(
+      `${SPOTIFY_API_BASE}/me/playlists?limit=${limit}`,
       {
         headers: {
           Authorization: `Bearer ${this.accessToken}`,

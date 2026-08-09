@@ -4,6 +4,7 @@ import SpotifyAPI from '@/lib/spotify';
 export async function POST(request: NextRequest) {
   const accessToken = request.cookies.get('spotify_access_token')?.value;
   const refreshToken = request.cookies.get('spotify_refresh_token')?.value;
+  const userId = request.cookies.get('spotify_user_id')?.value;
 
   if (!accessToken || !refreshToken) {
     return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
@@ -15,17 +16,56 @@ export async function POST(request: NextRequest) {
 
     const spotifyAPI = new SpotifyAPI(accessToken, refreshToken);
     
+    // Get already swiped track IDs to exclude them
+    let swipedTrackIds: string[] = [];
+    if (userId) {
+      const { supabase } = await import('@/lib/supabase');
+      const { data: userData } = await supabase
+        .from('profiles')
+        .select('user_id')
+        .eq('spotify_id', userId)
+        .maybeSingle();
+      
+      if (userData) {
+        const { data: swipedTracks } = await supabase
+          .from('swipe_history')
+          .select('track_id')
+          .eq('user_id', (userData as any).user_id);
+        
+        if (swipedTracks) {
+          swipedTrackIds = swipedTracks.map((t: any) => t.track_id);
+          console.log(`📋 Excluding ${swipedTrackIds.length} already-swiped tracks`);
+        }
+      }
+    }
+    
     let tracks = [];
-    let method = 'unknown';
+    let method = 'search';
     
-    // ALWAYS use search as it's the most reliable
-    // Recommendations API is returning 404 for this account
-    console.log('Loading tracks with filters:', JSON.stringify(filters));
+    // Add randomization: random offset for search results
+    const randomOffset = Math.floor(Math.random() * 50); // 0-49 offset
+    const filtersWithOffset = { ...filters, offset: randomOffset };
     
-    tracks = await spotifyAPI.searchTracks(filters);
-    method = 'search';
+    console.log('Loading tracks with filters:', JSON.stringify(filtersWithOffset));
     
-    console.log(`Successfully loaded ${tracks.length} tracks via search`);
+    // Get more tracks than needed to account for filtering
+    const requestLimit = (filters.limit || 10) * 3;
+    tracks = await spotifyAPI.searchTracks({ ...filtersWithOffset, limit: requestLimit });
+    
+    // Filter out already-swiped tracks
+    if (swipedTrackIds.length > 0) {
+      const beforeCount = tracks.length;
+      tracks = tracks.filter((track: any) => !swipedTrackIds.includes(track.id));
+      console.log(`✂️ Filtered ${beforeCount - tracks.length} duplicate tracks`);
+    }
+    
+    // Randomize order
+    tracks = tracks.sort(() => Math.random() - 0.5);
+    
+    // Limit to requested amount
+    tracks = tracks.slice(0, filters.limit || 10);
+    
+    console.log(`✅ Returning ${tracks.length} unique random tracks`);
 
     return NextResponse.json({ tracks, method });
   } catch (error: any) {
