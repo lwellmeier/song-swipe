@@ -153,14 +153,18 @@ export class SpotifyAPI {
     // If no filters, search for recent popular tracks
     let query = queryParts.length > 0 ? queryParts.join(' ') : 'year:2020-2026';
 
-    const params = new URLSearchParams({
+    // Use axios params option for proper encoding
+    const params = {
       q: query,
       type: 'track',
-      limit: Math.min(limit, 50).toString(),
+      limit: Math.min(limit, 50),
       market: 'US',
-    });
+    };
 
-    const response = await axios.get(`${SPOTIFY_API_BASE}/search?${params}`, {
+    console.log('Calling search with params:', JSON.stringify(params));
+
+    const response = await axios.get(`${SPOTIFY_API_BASE}/search`, {
+      params, // Let axios handle parameter encoding
       headers: {
         Authorization: `Bearer ${this.accessToken}`,
       },
