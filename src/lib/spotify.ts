@@ -197,6 +197,11 @@ export class SpotifyAPI {
       params.seed_genres = seedGenres.slice(0, 5).join(',');
     }
 
+    // Spotify requires at least one seed
+    if (!params.seed_tracks && !params.seed_artists && !params.seed_genres) {
+      throw new Error('At least one seed (track, artist, or genre) is required for recommendations');
+    }
+
     if (filters.popularityMin !== undefined) {
       params.min_popularity = filters.popularityMin;
     }

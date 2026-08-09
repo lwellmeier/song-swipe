@@ -54,7 +54,13 @@ export default function DiscoverPage() {
         setTracks(data.tracks);
         setCurrentIndex(0);
       } else {
-        console.error('Failed to load tracks');
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Failed to load tracks:', response.status, errorData);
+        
+        // If unauthorized, redirect to login
+        if (response.status === 401) {
+          router.push('/');
+        }
       }
     } catch (error) {
       console.error('Error loading tracks:', error);

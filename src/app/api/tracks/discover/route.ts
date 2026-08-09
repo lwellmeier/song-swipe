@@ -15,25 +15,50 @@ export async function POST(request: NextRequest) {
 
     const spotifyAPI = new SpotifyAPI(accessToken, refreshToken);
     
-    // Get user's top artists and tracks for better recommendations
-    const topArtists = await spotifyAPI.getUserTopArtists(5);
-    const topTracks = await spotifyAPI.getUserTopTracks(5);
+    let tracks;
+    
+    try {
+      // Try to get user's top artists and tracks for better recommendations
+      const topArtists = await spotifyAPI.getUserTopArtists(5);
+      const topTracks = await spotifyAPI.getUserTopTracks(5);
 
-    const seedArtists = topArtists.map((artist: any) => artist.id);
-    const seedTracks = topTracks.map((track: any) => track.id);
+      const seedArtists = topArtists.slice(0, 2).map((artist: any) => artist.id);
+      const seedTracks = topTracks.slice(0, 2).map((track: any) => track.id);
+      const seedGenres = filters?.genre ? [filters.genre] : [];
 
-    // Get recommendations
-    const tracks = await spotifyAPI.getRecommendations(
-      seedTracks,
-      seedArtists,
-      filters?.genre ? [filters.genre] : undefined,
-      filters,
-      50
-    );
+      // Need at least one seed
+      if (seedArtists.length === 0 && seedTracks.length === 0 && seedGenres.length === 0) {
+        // Use popular genres as fallback
+        seedGenres.push('pop');
+      }
+
+      // Get recommendations
+      tracks = await spotifyAPI.getRecommendations(
+        seedTracks.length > 0 ? seedTracks : undefined,
+        seedArtists.length > 0 ? seedArtists : undefined,
+        seedGenres.length > 0 ? seedGenres : undefined,
+        filters,
+        50
+      );
+    } catch (topTracksError) {
+      console.log('Could not get user top tracks/artists, using fallback', topTracksError);
+      
+      // Fallback: Use genre-based search or popular tracks
+      const fallbackGenres = filters?.genre ? [filters.genre] : ['pop', 'rock', 'indie'];
+      
+      tracks = await spotifyAPI.getRecommendations(
+        undefined,
+        undefined,
+        fallbackGenres.slice(0, 5),
+        filters,
+        50
+      );
+    }
 
     return NextResponse.json({ tracks });
   } catch (error: any) {
     console.error('Error getting tracks:', error);
+    console.error('Error details:', error.response?.data || error.message);
     
     // If token expired, try to refresh
     if (error.response?.status === 401) {
