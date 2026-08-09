@@ -36,7 +36,10 @@ export async function GET(request: NextRequest) {
     }
 
     if (!existingProfile) {
-      consolprofileData: ProfileInsert = {
+      console.log('📝 Creating new profile...');
+      
+      // Let the database generate user_id with gen_random_uuid()
+      const profileData: ProfileInsert = {
         spotify_id: spotifyUser.id,
         display_name: spotifyUser.display_name,
         email: spotifyUser.email,
@@ -45,10 +48,7 @@ export async function GET(request: NextRequest) {
 
       const { data: newProfile, error: insertError } = await supabase
         .from('profiles')
-        .insert(profileData display_name: spotifyUser.display_name,
-          email: spotifyUser.email,
-          profile_image_url: spotifyUser.images?.[0]?.url || null,
-        })
+        .insert(profileData as any)
         .select()
         .single();
 
