@@ -113,6 +113,54 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    // Test 6: Search tracks (fallback method)
+    try {
+      const tracks = await spotifyAPI.searchTracks({}, 10);
+      results.tests.push({
+        test: 'searchTracks (fallback)',
+        status: 'success',
+        count: tracks.length,
+        sample: tracks.slice(0, 3).map((t: any) => ({ name: t.name, artists: t.artists.map((a: any) => a.name) })),
+      });
+    } catch (error: any) {
+      results.tests.push({
+        test: 'searchTracks (fallback)',
+        status: 'failed',
+        error: error.message,
+        details: error.response?.data,
+      });
+    }
+
+    // Test 7: Get recommendations with user's top tracks/artists
+    try {
+      const topTracks = await spotifyAPI.getUserTopTracks(2);
+      const topArtists = await spotifyAPI.getUserTopArtists(2);
+      
+      const seedTracks = topTracks.map((t: any) => t.id);
+      const seedArtists = topArtists.map((a: any) => a.id);
+      
+      const tracks = await spotifyAPI.getRecommendations(
+        seedTracks,
+        seedArtists,
+        undefined,
+        {},
+        10
+      );
+      results.tests.push({
+        test: 'getRecommendations (with user seeds)',
+        status: 'success',
+        count: tracks.length,
+        sample: tracks.slice(0, 3).map((t: any) => ({ name: t.name, artists: t.artists.map((a: any) => a.name) })),
+      });
+    } catch (error: any) {
+      results.tests.push({
+        test: 'getRecommendations (with user seeds)',
+        status: 'failed',
+        error: error.message,
+        details: error.response?.data,
+      });
+    }
+
     return NextResponse.json(results);
   } catch (error: any) {
     return NextResponse.json({
