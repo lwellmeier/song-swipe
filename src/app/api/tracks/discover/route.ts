@@ -66,7 +66,10 @@ export async function POST(request: NextRequest) {
         const spotifyAPI = new SpotifyAPI(accessToken, refreshToken);
         const newAccessToken = await spotifyAPI.refreshAccessToken();
         
-        const response = NextResponse.json({ error: 'Token refreshed, please retry' }, { status: 401 });
+        const response = NextResponse.json({ 
+          error: 'Token refreshed, please retry',
+          details: 'Your session expired. Please refresh the page.' 
+        }, { status: 401 });
         response.cookies.set('spotify_access_token', newAccessToken, {
           httpOnly: true,
           secure: process.env.NODE_ENV === 'production',
@@ -74,11 +77,22 @@ export async function POST(request: NextRequest) {
           maxAge: 60 * 60,
         });
         return response;
-      } catch (refreshError) {
-        return NextResponse.json({ error: 'Failed to refresh token' }, { status: 401 });
+      } catch (refreshError: any) {
+        console.error('Failed to refresh token:', refreshError);
+        return NextResponse.json({ 
+          error: 'Failed to refresh token',
+          details: 'Please log in again',
+          message: refreshError.message 
+        }, { status: 401 });
       }
     }
 
-    return NextResponse.json({ error: 'Failed to get tracks' }, { status: 500 });
+    // Return detailed error for debugging
+    return NextResponse.json({ 
+      error: 'Failed to get tracks',
+      details: error.response?.data?.error?.message || error.message,
+      statusCode: error.response?.status,
+      hint: 'Check server logs for more details'
+    }, { status: 500 });
   }
 }

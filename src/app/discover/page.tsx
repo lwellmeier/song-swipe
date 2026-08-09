@@ -57,8 +57,14 @@ export default function DiscoverPage() {
         const errorData = await response.json().catch(() => ({}));
         console.error('Failed to load tracks:', response.status, errorData);
         
+        // Show detailed error to user in development
+        if (process.env.NODE_ENV === 'development') {
+          alert(`Failed to load tracks: ${JSON.stringify(errorData, null, 2)}`);
+        }
+        
         // If unauthorized, redirect to login
         if (response.status === 401) {
+          alert('Your session has expired. Please log in again.');
           router.push('/');
         }
       }
