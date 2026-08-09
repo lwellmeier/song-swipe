@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { Music, Zap, ListMusic, TrendingUp, Headphones } from 'lucide-react';
 
 export default function Home() {
@@ -23,12 +22,12 @@ export default function Home() {
             Connect to Spotify and start exploring music tailored to your taste.
           </p>
 
-          <Link
+          <a
             href="/api/auth/login"
-            className="bg-green-500 hover:bg-green-600 text-white px-12 py-4 rounded-full text-xl font-semibold transition-all transform hover:scale-105 shadow-2xl"
+            className="bg-green-500 hover:bg-green-600 text-white px-12 py-4 rounded-full text-xl font-semibold transition-all transform hover:scale-105 shadow-2xl inline-block"
           >
             Connect with Spotify
-          </Link>
+          </a>
 
           <p className="text-sm text-gray-500 mt-4">
             No account yet? Sign in with Spotify to get started
