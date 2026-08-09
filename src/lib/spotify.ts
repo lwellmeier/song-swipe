@@ -22,6 +22,7 @@ export interface SpotifyTrack {
 
 export interface TrackFilters {
   genre?: string;
+  artist?: string;
   yearMin?: number;
   yearMax?: number;
   popularityMin?: number;
@@ -137,6 +138,10 @@ export class SpotifyAPI {
       queryParts.push(`genre:"${filters.genre}"`);
     }
 
+    if (filters.artist) {
+      queryParts.push(`artist:"${filters.artist}"`);
+    }
+
     if (filters.yearMin && filters.yearMax) {
       queryParts.push(`year:${filters.yearMin}-${filters.yearMax}`);
     } else if (filters.yearMin) {
@@ -145,8 +150,8 @@ export class SpotifyAPI {
       queryParts.push(`year:1900-${filters.yearMax}`);
     }
 
-    // If no filters, search for popular tracks
-    let query = queryParts.length > 0 ? queryParts.join(' ') : 'year:2020-2024';
+    // If no filters, search for recent popular tracks
+    let query = queryParts.length > 0 ? queryParts.join(' ') : 'year:2020-2026';
 
     const params = new URLSearchParams({
       q: query,

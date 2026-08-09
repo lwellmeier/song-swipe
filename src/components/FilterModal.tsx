@@ -67,12 +67,27 @@ export default function FilterModal({
                 <option value="">Any Genre</option>
                 {availableGenres.map((genre) => (
                   <option key={genre} value={genre}>
-                    {genre.charAt(0).toUpperCase() + genre.slice(1)}
+                    {genre.split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ')}
                   </option>
                 ))}
               </select>
             </div>
           )}
+
+          {/* Artist */}
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-2">
+              Artist
+            </label>
+            <input
+              type="text"
+              placeholder="Search by artist name..."
+              value={filters.artist || ''}
+              onChange={(e) => setFilters({ ...filters, artist: e.target.value || undefined })}
+              className="w-full bg-gray-800 text-white rounded-lg px-4 py-3 border border-gray-700 focus:border-green-500 focus:outline-none placeholder-gray-500"
+            />
+            <p className="text-xs text-gray-500 mt-1">Filter tracks by specific artist</p>
+          </div>
 
           {/* Year Range */}
           <div>

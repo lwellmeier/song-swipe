@@ -53,6 +53,7 @@ export default function DiscoverPage() {
         const data = await response.json();
         setTracks(data.tracks);
         setCurrentIndex(0);
+        console.log('Loaded tracks via:', data.method);
       } else {
         const errorData = await response.json().catch(() => ({}));
         console.error('Failed to load tracks:', response.status, errorData);
@@ -75,13 +76,51 @@ export default function DiscoverPage() {
     }
   };
 
+  const loadPersonalizedTracks = async () => {
+    setIsLoading(true);
+    try {
+      const response = await fetch('/api/tracks/for-me');
+
+      if (response.ok) {
+        const data = await response.json();
+        setTracks(data.tracks);
+        setCurrentIndex(0);
+        console.log('Loaded personalized tracks based on:', data.basedOn);
+      } else {
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Failed to load personalized tracks:', errorData);
+        alert(errorData.message || 'Could not load personalized tracks. Try regular discovery!');
+      }
+    } catch (error) {
+      console.error('Error loading personalized tracks:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const loadGenres = async () => {
-    // Common Spotify genres
+    // Expanded genre list with mainstream and niche genres
     const genres = [
-      'pop', 'rock', 'hip-hop', 'electronic', 'jazz', 'classical',
-      'country', 'r-n-b', 'indie', 'metal', 'folk', 'blues',
-      'reggae', 'latin', 'soul', 'funk', 'punk', 'alternative'
-    ];
+      // Mainstream
+      'pop', 'rock', 'hip-hop', 'electronic', 'indie', 'r-n-b', 'country', 
+      'alternative', 'dance', 'latin', 'soul', 'funk',
+      // Niche/Specific
+      'indie-pop', 'synth-pop', 'dream-pop', 'alt-rock', 'post-rock',
+      'shoegaze', 'slowcore', 'bedroom-pop', 'lo-fi', 'chillwave',
+      'vaporwave', 'future-bass', 'dubstep', 'drum-and-bass', 'techno',
+      'house', 'deep-house', 'ambient', 'downtempo', 'trip-hop',
+      'trap', 'cloud-rap', 'emo-rap', 'drill', 'phonk',
+      'indie-rock', 'garage-rock', 'punk', 'post-punk', 'new-wave',
+      'darkwave', 'goth', 'industrial', 'noise', 'experimental',
+      'jazz', 'jazz-fusion', 'bebop', 'smooth-jazz',
+      'blues', 'folk', 'singer-songwriter', 'acoustic',
+      'metal', 'black-metal', 'death-metal', 'doom-metal',
+      'reggae', 'ska', 'dub', 'dancehall',
+      'afrobeat', 'afro-house', 'amapiano', 'bossa-nova',
+      'k-pop', 'j-pop', 'anime', 'jpop',
+      'psychedelic', 'psychedelic-rock', 'stoner-rock',
+      'grunge', 'britpop', 'power-pop', 'pop-punk',
+    ].sort();
     setAvailableGenres(genres);
   };
 
@@ -192,6 +231,14 @@ export default function DiscoverPage() {
               title="Filters"
             >
               <Filter className="w-5 h-5" />
+            </button>
+            
+            <button
+              onClick={() => loadPersonalizedTracks()}
+              className="px-3 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white transition-colors text-sm font-semibold flex items-center gap-1"
+              title="Created For Me - Based on your taste"
+            >
+              <span>✨</span> For Me
             </button>
             
             <button
