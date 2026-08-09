@@ -36,6 +36,8 @@ CREATE TABLE filter_preferences (
   year_max INTEGER,
   popularity_min INTEGER,
   popularity_max INTEGER,
+  limit INTEGER DEFAULT 30,
+  market TEXT DEFAULT 'US',
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
   UNIQUE(user_id)

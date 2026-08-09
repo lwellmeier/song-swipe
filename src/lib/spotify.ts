@@ -27,6 +27,8 @@ export interface TrackFilters {
   yearMax?: number;
   popularityMin?: number;
   popularityMax?: number;
+  limit?: number;
+  market?: string;
 }
 
 export class SpotifyAPI {
@@ -130,9 +132,13 @@ export class SpotifyAPI {
   }
 
   // Search for tracks with filters
-  async searchTracks(filters: TrackFilters = {}, limit: number = 20): Promise<SpotifyTrack[]> {
+  async searchTracks(filters: TrackFilters = {}, defaultLimit: number = 20): Promise<SpotifyTrack[]> {
     // Build a more flexible query
     let queryParts: string[] = [];
+    
+    // Use filter limit if provided, otherwise use defaultLimit
+    const limit = filters.limit || defaultLimit;
+    const market = filters.market || 'US';
     
     if (filters.genre) {
       queryParts.push(`genre:"${filters.genre}"`);
@@ -158,7 +164,7 @@ export class SpotifyAPI {
       q: query,
       type: 'track',
       limit: Math.min(limit, 50),
-      market: 'US',
+      market: market,
     };
 
     console.log('Calling search with params:', JSON.stringify(params));
@@ -194,11 +200,15 @@ export class SpotifyAPI {
     seedArtists?: string[],
     seedGenres?: string[],
     filters: TrackFilters = {},
-    limit: number = 20
+    defaultLimit: number = 20
   ): Promise<SpotifyTrack[]> {
+    // Use filter limit and market if provided
+    const limit = filters.limit || defaultLimit;
+    const market = filters.market || 'US';
+    
     // Build params object for axios (will be URL encoded automatically)
     const params: any = {
-      market: 'US',
+      market: market,
     };
 
     if (seedTracks && seedTracks.length > 0) {

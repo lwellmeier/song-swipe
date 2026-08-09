@@ -94,6 +94,8 @@ export interface Database {
           year_max: number | null
           popularity_min: number | null
           popularity_max: number | null
+          limit: number | null
+          market: string | null
           created_at: string
           updated_at: string
         }
@@ -105,6 +107,8 @@ export interface Database {
           year_max?: number | null
           popularity_min?: number | null
           popularity_max?: number | null
+          limit?: number | null
+          market?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -116,6 +120,8 @@ export interface Database {
           year_max?: number | null
           popularity_min?: number | null
           popularity_max?: number | null
+          limit?: number | null
+          market?: string | null
           created_at?: string
           updated_at?: string
         }

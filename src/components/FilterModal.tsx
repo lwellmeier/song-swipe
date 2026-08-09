@@ -154,6 +154,64 @@ export default function FilterModal({
               </div>
             </div>
           </div>
+
+          {/* Track Limit */}
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-2">
+              Tracks to Load
+            </label>
+            <div className="flex items-center gap-4">
+              <input
+                type="range"
+                min="10"
+                max="50"
+                step="5"
+                value={filters.limit || 30}
+                onChange={(e) => setFilters({ ...filters, limit: parseInt(e.target.value) })}
+                className="flex-1 h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-green-500"
+              />
+              <span className="text-white font-medium w-12 text-center">{filters.limit || 30}</span>
+            </div>
+            <p className="text-xs text-gray-500 mt-1">Number of tracks to fetch per load</p>
+          </div>
+
+          {/* Market/Region */}
+          <div>
+            <label className="block text-sm font-medium text-gray-300 mb-2">
+              Market/Region
+            </label>
+            <select
+              value={filters.market || 'US'}
+              onChange={(e) => setFilters({ ...filters, market: e.target.value })}
+              className="w-full bg-gray-800 text-white rounded-lg px-4 py-3 border border-gray-700 focus:border-green-500 focus:outline-none"
+            >
+              <option value="US">United States</option>
+              <option value="GB">United Kingdom</option>
+              <option value="CA">Canada</option>
+              <option value="AU">Australia</option>
+              <option value="DE">Germany</option>
+              <option value="FR">France</option>
+              <option value="ES">Spain</option>
+              <option value="IT">Italy</option>
+              <option value="NL">Netherlands</option>
+              <option value="SE">Sweden</option>
+              <option value="NO">Norway</option>
+              <option value="DK">Denmark</option>
+              <option value="FI">Finland</option>
+              <option value="BR">Brazil</option>
+              <option value="MX">Mexico</option>
+              <option value="AR">Argentina</option>
+              <option value="CL">Chile</option>
+              <option value="JP">Japan</option>
+              <option value="KR">South Korea</option>
+              <option value="IN">India</option>
+              <option value="PL">Poland</option>
+              <option value="PT">Portugal</option>
+              <option value="IE">Ireland</option>
+              <option value="NZ">New Zealand</option>
+            </select>
+            <p className="text-xs text-gray-500 mt-1">Region for music availability and charts</p>
+          </div>
         </div>
 
         {/* Actions */}
