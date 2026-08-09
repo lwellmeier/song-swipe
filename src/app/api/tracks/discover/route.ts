@@ -15,43 +15,17 @@ export async function POST(request: NextRequest) {
 
     const spotifyAPI = new SpotifyAPI(accessToken, refreshToken);
     
-    let tracks;
+    let tracks = [];
     let method = 'unknown';
     
-    // Try recommendations with user's top tracks/artists first
-    try {
-      const topArtists = await spotifyAPI.getUserTopArtists(5);
-      const topTracks = await spotifyAPI.getUserTopTracks(5);
-
-      if (topArtists.length > 0 || topTracks.length > 0) {
-        const seedArtists = topArtists.slice(0, 2).map((artist: any) => artist.id);
-        const seedTracks = topTracks.slice(0, 2).map((track: any) => track.id);
-
-        try {
-          tracks = await spotifyAPI.getRecommendations(
-            seedTracks.length > 0 ? seedTracks : undefined,
-            seedArtists.length > 0 ? seedArtists : undefined,
-            undefined,
-            filters,
-            30
-          );
-          method = 'recommendations-with-user-seeds';
-          console.log('Successfully got recommendations with user seeds');
-        } catch (recError: any) {
-          console.log('Recommendations with user seeds failed:', recError.message);
-          throw recError; // Let it fall through to search fallback
-        }
-      } else {
-        throw new Error('No top tracks or artists available');
-      }
-    } catch (error: any) {
-      console.log('Using search fallback due to:', error.message);
-      
-      // Fallback to search
-      tracks = await spotifyAPI.searchTracks(filters, 30);
-      method = 'search-fallback';
-      console.log(`Successfully got ${tracks.length} tracks via search`);
-    }
+    // ALWAYS use search as it's the most reliable
+    // Recommendations API is returning 404 for this account
+    console.log('Loading tracks with filters:', JSON.stringify(filters));
+    
+    tracks = await spotifyAPI.searchTracks(filters);
+    method = 'search';
+    
+    console.log(`Successfully loaded ${tracks.length} tracks via search`);
 
     return NextResponse.json({ tracks, method });
   } catch (error: any) {

@@ -24,29 +24,13 @@ export async function GET(request: NextRequest) {
       }, { status: 400 });
     }
 
-    // Use more seeds for better personalization
-    const seedTracks = topTracks.slice(0, 3).map((t: any) => t.id);
-    const seedArtists = topArtists.slice(0, 2).map((a: any) => a.id);
-
-    let tracks;
-    try {
-      tracks = await spotifyAPI.getRecommendations(
-        seedTracks,
-        seedArtists,
-        undefined,
-        { popularityMin: 20 }, // Include some lesser-known tracks
-        30
-      );
-      console.log('Successfully got personalized recommendations');
-    } catch (error: any) {
-      console.log('Personalized recommendations failed:', error.response?.data || error.message);
-      // Fallback to search with artist names
-      const artistNames = topArtists.slice(0, 3).map((a: any) => a.name);
-      const artistQuery = artistNames[0]; // Use top artist
-      
-      tracks = await spotifyAPI.searchTracks({ artist: artistQuery }, 30);
-      console.log('Using search fallback with artist:', artistQuery);
-    }
+    // Since recommendations API returns 404, use search with user's top artist
+    const artistNames = topArtists.slice(0, 3).map((a: any) => a.name);
+    const artistQuery = artistNames[0]; // Use top artist
+    
+    const tracks = await spotifyAPI.searchTracks({ artist: artistQuery });
+    
+    console.log(`Loaded ${tracks.length} personalized tracks based on artist: ${artistQuery}`);
 
     return NextResponse.json({ 
       tracks,
