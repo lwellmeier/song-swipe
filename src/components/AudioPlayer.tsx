@@ -17,22 +17,41 @@ export default function AudioPlayer({ previewUrl, isPlaying, onPlayPause }: Audi
   useEffect(() => {
     if (!audioRef.current) return;
 
-    if (isPlaying) {
-      audioRef.current.play();
-    } else {
-      audioRef.current.pause();
-    }
+    const playAudio = async () => {
+      try {
+        if (isPlaying) {
+          await audioRef.current?.play();
+        } else {
+          audioRef.current?.pause();
+        }
+      } catch (error) {
+        console.error('Error playing audio:', error);
+      }
+    };
+
+    playAudio();
   }, [isPlaying]);
 
   useEffect(() => {
     if (!audioRef.current || !previewUrl) return;
 
-    audioRef.current.src = previewUrl;
-    setProgress(0);
-    
-    if (isPlaying) {
-      audioRef.current.play();
-    }
+    const loadAndPlay = async () => {
+      if (!audioRef.current) return;
+      
+      try {
+        audioRef.current.src = previewUrl;
+        audioRef.current.load();
+        setProgress(0);
+        
+        if (isPlaying) {
+          await audioRef.current.play();
+        }
+      } catch (error) {
+        console.error('Error loading/playing audio:', error);
+      }
+    };
+
+    loadAndPlay();
   }, [previewUrl]);
 
   const handleTimeUpdate = () => {
@@ -61,6 +80,8 @@ export default function AudioPlayer({ previewUrl, isPlaying, onPlayPause }: Audi
         ref={audioRef}
         onTimeUpdate={handleTimeUpdate}
         onEnded={handleEnded}
+        crossOrigin="anonymous"
+        preload="auto"
       />
       
       <div className="max-w-md mx-auto flex items-center gap-4">
