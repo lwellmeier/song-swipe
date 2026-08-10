@@ -300,6 +300,8 @@ export default function DiscoverPage() {
               track={currentTrack}
               onSwipe={handleSwipe}
               onPlayPreview={handlePlayPreview}
+              isPlaying={isPlaying}
+              currentPreviewUrl={currentPreviewUrl}
             />
             
             {/* Remaining tracks indicator */}
