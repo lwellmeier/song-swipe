@@ -48,11 +48,11 @@ export async function POST(request: NextRequest) {
     const { offset, limit, ...searchFilters } = filters || {};
     const requestedLimit = limit || 10;
     
-    // Always fetch maximum tracks (50) for better variety after duplicate filtering
-    console.log(`🔍 Fetching 50 tracks (will return ${requestedLimit} after filtering)`);
+    // Fetch exactly the requested limit (default 10)
+    console.log(`🔍 Fetching ${requestedLimit} tracks from Spotify`);
     
-    // Pass search filters without limit - we'll fetch max and slice later
-    tracks = await spotifyAPI.searchTracks({ ...searchFilters, limit: 50 });
+    // Pass search filters with the exact limit requested
+    tracks = await spotifyAPI.searchTracks({ ...searchFilters, limit: requestedLimit });
     
     // Filter out already-swiped tracks
     if (swipedTrackIds.length > 0) {
