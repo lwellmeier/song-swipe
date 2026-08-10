@@ -14,7 +14,7 @@ export default function DiscoverPage() {
   const [tracks, setTracks] = useState<SpotifyTrack[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
-  const [filters, setFilters] = useState<TrackFilters>({});
+  const [filters, setFilters] = useState<TrackFilters>({ previewOnly: true }); // Default: only show tracks with previews
   const [availableGenres, setAvailableGenres] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [currentPreviewUrl, setCurrentPreviewUrl] = useState<string | null>(null);

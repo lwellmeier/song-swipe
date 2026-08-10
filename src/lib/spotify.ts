@@ -137,8 +137,9 @@ export class SpotifyAPI {
     // Build a more flexible query
     let queryParts: string[] = [];
     
-    // Use filter limit if provided, otherwise use defaultLimit
-    const limit = filters.limit || defaultLimit;
+    // Ensure limit is a valid integer between 1 and 50
+    const rawLimit = filters.limit || defaultLimit;
+    const limit = Math.max(1, Math.min(Math.floor(rawLimit), 50));
     const market = filters.market || 'US';
     
     if (filters.genre) {
@@ -161,15 +162,14 @@ export class SpotifyAPI {
     let query = queryParts.length > 0 ? queryParts.join(' ') : 'year:2020-2026';
 
     // Use axios params option for proper encoding
-    // Note: offset removed as it causes 400 errors with Spotify search API
     const params = {
       q: query,
       type: 'track',
-      limit: Math.min(limit, 50),
+      limit: limit, // Already validated above
       market: market,
     };
 
-    console.log('Calling search with params:', JSON.stringify(params));
+    console.log('Calling Spotify search with params:', JSON.stringify(params));
 
     const response = await axios.get(`${SPOTIFY_API_BASE}/search`, {
       params, // Let axios handle parameter encoding
