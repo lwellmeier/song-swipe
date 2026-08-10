@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { filters } = body;
+    const { filters = {} } = body;
 
     const spotifyAPI = new SpotifyAPI(accessToken, refreshToken);
     
@@ -45,8 +45,8 @@ export async function POST(request: NextRequest) {
     console.log('📥 Request filters:', JSON.stringify(filters));
     
     // Remove offset from filters (causes Spotify API 400 errors)
-    const { offset, ...cleanFilters } = filters;
-    const requestedLimit = filters.limit || 10;
+    const { offset, ...cleanFilters } = filters || {};
+    const requestedLimit = (filters && filters.limit) || 10;
     
     // Get more tracks than needed to account for duplicate filtering
     const fetchLimit = Math.min(requestedLimit * 3, 50); // Max 50 per Spotify API

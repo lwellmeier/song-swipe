@@ -41,36 +41,35 @@ export default function DiscoverPage() {
   const loadTracks = async (newFilters?: TrackFilters) => {
     setIsLoading(true);
     try {
+      const filtersToUse = newFilters || filters;
+      console.log('🎵 Loading tracks with filters:', filtersToUse);
+      
       const response = await fetch('/api/tracks/discover', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ filters: newFilters || filters }),
+        body: JSON.stringify({ filters: filtersToUse }),
       });
 
       if (response.ok) {
         const data = await response.json();
         setTracks(data.tracks);
         setCurrentIndex(0);
-        console.log('Loaded tracks via:', data.method);
+        console.log('✅ Loaded tracks via:', data.method);
       } else {
         const errorData = await response.json().catch(() => ({}));
-        console.error('Failed to load tracks:', response.status, errorData);
-        
-        // Show detailed error to user in development
-        if (process.env.NODE_ENV === 'development') {
-          alert(`Failed to load tracks: ${JSON.stringify(errorData, null, 2)}`);
-        }
+        console.error('❌ Failed to load tracks:', response.status, errorData);
+        alert(`Failed to load tracks: ${errorData.error || 'Unknown error'}\n${errorData.details || ''}`);
         
         // If unauthorized, redirect to login
         if (response.status === 401) {
-          alert('Your session has expired. Please log in again.');
-          router.push('/');
+          setTimeout(() => router.push('/'), 2000);
         }
       }
     } catch (error) {
-      console.error('Error loading tracks:', error);
+      console.error('❌ Error loading tracks:', error);
+      alert('Network error loading tracks. Please check your connection and try again.');
     } finally {
       setIsLoading(false);
     }
@@ -103,16 +102,25 @@ export default function DiscoverPage() {
     try {
       // Generate random year range for variety
       const currentYear = new Date().getFullYear();
-      const randomStartYear = Math.floor(Math.random() * 60) + 1960; // 1960-2019
-      const randomEndYear = randomStartYear + Math.floor(Math.random() * (currentYear - randomStartYear));
+      const minYear = 1960;
+      const maxYear = currentYear;
+      
+      // Generate two random years and sort them
+      const year1 = Math.floor(Math.random() * (maxYear - minYear + 1)) + minYear;
+      const year2 = Math.floor(Math.random() * (maxYear - minYear + 1)) + minYear;
+      const randomStartYear = Math.min(year1, year2);
+      const randomEndYear = Math.max(year1, year2);
+      
+      // Ensure at least 5 years between start and end for variety
+      const adjustedEndYear = Math.max(randomEndYear, randomStartYear + 5);
       
       const randomFilters = {
         yearMin: randomStartYear,
-        yearMax: randomEndYear,
+        yearMax: Math.min(adjustedEndYear, currentYear),
         limit: 10
       };
       
-      console.log('🎲 Loading completely random tracks with year range:', randomStartYear, '-', randomEndYear);
+      console.log('🎲 Loading completely random tracks with year range:', randomFilters.yearMin, '-', randomFilters.yearMax);
       
       const response = await fetch('/api/tracks/discover', {
         method: 'POST',
@@ -129,10 +137,13 @@ export default function DiscoverPage() {
         setFilters({}); // Clear filters display
         console.log('✨ Loaded random tracks:', data.tracks.length);
       } else {
-        console.error('Failed to load random tracks');
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Failed to load random tracks:', errorData);
+        alert('Failed to load random tracks. Please try again.');
       }
     } catch (error) {
       console.error('Error loading random tracks:', error);
+      alert('Error loading random tracks. Please try again.');
     } finally {
       setIsLoading(false);
     }
