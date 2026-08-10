@@ -48,21 +48,10 @@ export async function POST(request: NextRequest) {
     const { offset, limit, previewOnly, ...searchFilters } = filters || {};
     const requestedLimit = limit || 10;
     
-    // Calculate fetch limit to account for duplicate/preview filtering
-    // Fetch extra tracks to ensure we have enough after filtering
-    let fetchLimit;
-    if (previewOnly) {
-      // When filtering for previews, fetch 50 tracks (many don't have previews)
-      fetchLimit = 50;
-    } else if (swipedTrackIds.length > 0) {
-      // When filtering duplicates, fetch 3x requested to ensure enough unique tracks
-      fetchLimit = Math.min(requestedLimit * 3, 50);
-    } else {
-      // No filtering needed, fetch exact amount
-      fetchLimit = requestedLimit;
-    }
+    // Always fetch maximum 10 tracks per Spotify API request
+    const fetchLimit = Math.min(requestedLimit, 10);
     
-    console.log(`🔍 Fetching ${fetchLimit} tracks from Spotify (requested: ${requestedLimit})${previewOnly ? ' [preview filter]' : ''}${swipedTrackIds.length > 0 ? ` [${swipedTrackIds.length} already swiped]` : ''}`);
+    console.log(`🔍 Fetching ${fetchLimit} tracks from Spotify${previewOnly ? ' [preview filter enabled]' : ''}${swipedTrackIds.length > 0 ? ` [${swipedTrackIds.length} already swiped]` : ''}`);
     
     // Pass search filters with the calculated limit (must be valid Spotify limit)
     tracks = await spotifyAPI.searchTracks({ ...searchFilters, limit: fetchLimit });
@@ -84,14 +73,10 @@ export async function POST(request: NextRequest) {
     // Randomize order
     tracks = tracks.sort(() => Math.random() - 0.5);
     
-    // Limit to requested amount (but keep all if we have fewer)
+    // Limit to requested amount (max 10)
     const finalTracks = tracks.slice(0, requestedLimit);
     
-    if (finalTracks.length < requestedLimit) {
-      console.log(`⚠️ Only ${finalTracks.length} tracks available after filtering (requested: ${requestedLimit})`);
-    } else {
-      console.log(`✅ Returning ${finalTracks.length} unique tracks (requested: ${requestedLimit})`);
-    }
+    console.log(`✅ Returning ${finalTracks.length} tracks after filtering${finalTracks.length < requestedLimit ? ` (${requestedLimit - finalTracks.length} filtered out)` : ''}`);
 
     return NextResponse.json({ tracks: finalTracks, method });
   } catch (error: any) {
