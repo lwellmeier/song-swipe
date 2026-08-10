@@ -29,7 +29,6 @@ export interface TrackFilters {
   popularityMax?: number;
   limit?: number;
   market?: string;
-  offset?: number;
 }
 
 export class SpotifyAPI {
@@ -140,7 +139,6 @@ export class SpotifyAPI {
     // Use filter limit if provided, otherwise use defaultLimit
     const limit = filters.limit || defaultLimit;
     const market = filters.market || 'US';
-    const offset = filters.offset || 0;
     
     if (filters.genre) {
       queryParts.push(`genre:"${filters.genre}"`);
@@ -162,12 +160,12 @@ export class SpotifyAPI {
     let query = queryParts.length > 0 ? queryParts.join(' ') : 'year:2020-2026';
 
     // Use axios params option for proper encoding
+    // Note: offset removed as it causes 400 errors with Spotify search API
     const params = {
       q: query,
       type: 'track',
       limit: Math.min(limit, 50),
       market: market,
-      offset: offset,
     };
 
     console.log('Calling search with params:', JSON.stringify(params));

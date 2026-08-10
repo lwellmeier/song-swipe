@@ -42,15 +42,12 @@ export async function POST(request: NextRequest) {
     let tracks = [];
     let method = 'search';
     
-    // Add randomization: random offset for search results
-    const randomOffset = Math.floor(Math.random() * 50); // 0-49 offset
-    const filtersWithOffset = { ...filters, offset: randomOffset };
-    
-    console.log('Loading tracks with filters:', JSON.stringify(filtersWithOffset));
+    console.log('Loading tracks with filters:', JSON.stringify(filters));
     
     // Get more tracks than needed to account for filtering
-    const requestLimit = (filters.limit || 10) * 3;
-    tracks = await spotifyAPI.searchTracks({ ...filtersWithOffset, limit: requestLimit });
+    // Note: Removed offset parameter as it causes 400 errors with Spotify API
+    const requestLimit = Math.min((filters.limit || 10) * 3, 50); // Max 50 per request
+    tracks = await spotifyAPI.searchTracks({ ...filters, limit: requestLimit });
     
     // Filter out already-swiped tracks
     if (swipedTrackIds.length > 0) {
