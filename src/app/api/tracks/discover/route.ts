@@ -48,11 +48,17 @@ export async function POST(request: NextRequest) {
     const { offset, limit, previewOnly, ...searchFilters } = filters || {};
     const requestedLimit = limit || 10;
     
-    // If previewOnly is true, we need to fetch more tracks to account for those without previews
-    const fetchLimit = previewOnly ? Math.min(requestedLimit * 3, 50) : requestedLimit;
+    // Spotify only accepts certain limit values (typically multiples of 10, max 50)
+    // When previewOnly is true, fetch more tracks to ensure we have enough after filtering
+    let fetchLimit = requestedLimit;
+    if (previewOnly) {
+      // Fetch 50 tracks to ensure enough tracks with previews
+      fetchLimit = 50;
+    }
+    
     console.log(`🔍 Fetching ${fetchLimit} tracks from Spotify${previewOnly ? ' (filtering for preview availability)' : ''}`);
     
-    // Pass search filters with the calculated limit
+    // Pass search filters with the calculated limit (must be valid Spotify limit)
     tracks = await spotifyAPI.searchTracks({ ...searchFilters, limit: fetchLimit });
     
     // Filter for preview availability if requested
