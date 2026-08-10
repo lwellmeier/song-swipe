@@ -52,7 +52,9 @@ export default function SwipeCard({ track, onSwipe, onPlayPreview, isPlaying, cu
             src={coverImage}
             alt={`${track.name} album cover`}
             className="w-full h-full object-cover"
-          />/Pause Button - Enhanced and Always Visible */}
+          />
+          
+          {/* Play/Pause Button - Enhanced and Always Visible */}
           {track.preview_url ? (
             <motion.button
               onClick={handlePlayPreview}
@@ -74,10 +76,7 @@ export default function SwipeCard({ track, onSwipe, onPlayPreview, isPlaying, cu
           ) : (
             <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-gray-800/80 backdrop-blur-sm rounded-2xl px-6 py-4 z-10">
               <p className="text-white text-sm font-medium">No preview available</p>
-              <p className="text-gray-400 text-xs mt-1">Full song on Spotify
-          {!track.preview_url && (
-            <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-gray-700/50 rounded-full px-6 py-3">
-              <p className="text-white text-sm font-medium">No preview available</p>
+              <p className="text-gray-400 text-xs mt-1">Full song on Spotify</p>
             </div>
           )}
 
