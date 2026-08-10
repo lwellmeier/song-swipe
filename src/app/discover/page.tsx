@@ -98,6 +98,46 @@ export default function DiscoverPage() {
     }
   };
 
+  const loadRandomTracks = async () => {
+    setIsLoading(true);
+    try {
+      // Generate random year range for variety
+      const currentYear = new Date().getFullYear();
+      const randomStartYear = Math.floor(Math.random() * 60) + 1960; // 1960-2019
+      const randomEndYear = randomStartYear + Math.floor(Math.random() * (currentYear - randomStartYear));
+      
+      const randomFilters = {
+        yearMin: randomStartYear,
+        yearMax: randomEndYear,
+        limit: 10
+      };
+      
+      console.log('🎲 Loading completely random tracks with year range:', randomStartYear, '-', randomEndYear);
+      
+      const response = await fetch('/api/tracks/discover', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ filters: randomFilters }),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        setTracks(data.tracks);
+        setCurrentIndex(0);
+        setFilters({}); // Clear filters display
+        console.log('✨ Loaded random tracks:', data.tracks.length);
+      } else {
+        console.error('Failed to load random tracks');
+      }
+    } catch (error) {
+      console.error('Error loading random tracks:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const loadGenres = async () => {
     // Expanded genre list with mainstream and niche genres
     const genres = [
@@ -262,6 +302,14 @@ export default function DiscoverPage() {
               title="Created For Me - Based on your taste"
             >
               <span>✨</span> For Me
+            </button>
+            
+            <button
+              onClick={() => loadRandomTracks()}
+              className="px-3 py-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white transition-colors text-sm font-semibold flex items-center gap-1"
+              title="Random - Completely randomized discovery"
+            >
+              <span>🎲</span> Random
             </button>
             
             <button

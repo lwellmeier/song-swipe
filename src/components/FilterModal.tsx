@@ -166,11 +166,11 @@ export default function FilterModal({
                 min="10"
                 max="50"
                 step="5"
-                value={filters.limit || 30}
+                value={filters.limit || 10}
                 onChange={(e) => setFilters({ ...filters, limit: parseInt(e.target.value) })}
                 className="flex-1 h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-green-500"
               />
-              <span className="text-white font-medium w-12 text-center">{filters.limit || 30}</span>
+              <span className="text-white font-medium w-12 text-center">{filters.limit || 10}</span>
             </div>
             <p className="text-xs text-gray-500 mt-1">Number of tracks to fetch per load</p>
           </div>
