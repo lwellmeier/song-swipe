@@ -29,6 +29,7 @@ export interface TrackFilters {
   popularityMax?: number;
   limit?: number;
   market?: string;
+  previewOnly?: boolean;
 }
 
 export class SpotifyAPI {

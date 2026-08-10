@@ -44,15 +44,23 @@ export async function POST(request: NextRequest) {
     
     console.log('📥 Request filters:', JSON.stringify(filters));
     
-    // Remove offset and limit from filters (we'll handle limit separately)
-    const { offset, limit, ...searchFilters } = filters || {};
+    // Remove offset, limit, and previewOnly from filters (we'll handle these separately)
+    const { offset, limit, previewOnly, ...searchFilters } = filters || {};
     const requestedLimit = limit || 10;
     
-    // Fetch exactly the requested limit (default 10)
-    console.log(`🔍 Fetching ${requestedLimit} tracks from Spotify`);
+    // If previewOnly is true, we need to fetch more tracks to account for those without previews
+    const fetchLimit = previewOnly ? Math.min(requestedLimit * 3, 50) : requestedLimit;
+    console.log(`🔍 Fetching ${fetchLimit} tracks from Spotify${previewOnly ? ' (filtering for preview availability)' : ''}`);
     
-    // Pass search filters with the exact limit requested
-    tracks = await spotifyAPI.searchTracks({ ...searchFilters, limit: requestedLimit });
+    // Pass search filters with the calculated limit
+    tracks = await spotifyAPI.searchTracks({ ...searchFilters, limit: fetchLimit });
+    
+    // Filter for preview availability if requested
+    if (previewOnly) {
+      const beforePreviewFilter = tracks.length;
+      tracks = tracks.filter((track: any) => track.preview_url !== null);
+      console.log(`🎵 Filtered ${beforePreviewFilter - tracks.length} tracks without preview`);
+    }
     
     // Filter out already-swiped tracks
     if (swipedTrackIds.length > 0) {

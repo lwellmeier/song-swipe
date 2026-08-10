@@ -212,6 +212,26 @@ export default function FilterModal({
             </select>
             <p className="text-xs text-gray-500 mt-1">Region for music availability and charts</p>
           </div>
+
+          {/* Preview Only */}
+          <div>
+            <label className="flex items-center justify-between cursor-pointer">
+              <div>
+                <span className="block text-sm font-medium text-gray-300">Preview Available Only</span>
+                <p className="text-xs text-gray-500 mt-1">Only show tracks with 30-second preview</p>
+              </div>
+              <div className="relative inline-block w-12 h-6">
+                <input
+                  type="checkbox"
+                  checked={filters.previewOnly || false}
+                  onChange={(e) => setFilters({ ...filters, previewOnly: e.target.checked })}
+                  className="sr-only peer"
+                />
+                <div className="w-12 h-6 bg-gray-700 rounded-full peer peer-checked:bg-green-500 transition-colors"></div>
+                <div className="absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition-transform peer-checked:translate-x-6"></div>
+              </div>
+            </label>
+          </div>
         </div>
 
         {/* Actions */}
