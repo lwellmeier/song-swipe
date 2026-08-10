@@ -44,15 +44,15 @@ export async function POST(request: NextRequest) {
     
     console.log('📥 Request filters:', JSON.stringify(filters));
     
-    // Remove offset from filters (causes Spotify API 400 errors)
-    const { offset, ...cleanFilters } = filters || {};
-    const requestedLimit = (filters && filters.limit) || 10;
+    // Remove offset and limit from filters (we'll handle limit separately)
+    const { offset, limit, ...searchFilters } = filters || {};
+    const requestedLimit = limit || 10;
     
-    // Get more tracks than needed to account for duplicate filtering
-    const fetchLimit = Math.min(requestedLimit * 3, 50); // Max 50 per Spotify API
-    console.log(`🔍 Fetching ${fetchLimit} tracks (will return ${requestedLimit} after filtering)`);
+    // Always fetch maximum tracks (50) for better variety after duplicate filtering
+    console.log(`🔍 Fetching 50 tracks (will return ${requestedLimit} after filtering)`);
     
-    tracks = await spotifyAPI.searchTracks({ ...cleanFilters, limit: fetchLimit });
+    // Pass search filters without limit - we'll fetch max and slice later
+    tracks = await spotifyAPI.searchTracks({ ...searchFilters, limit: 50 });
     
     // Filter out already-swiped tracks
     if (swipedTrackIds.length > 0) {
