@@ -42,12 +42,17 @@ export async function POST(request: NextRequest) {
     let tracks = [];
     let method = 'search';
     
-    console.log('Loading tracks with filters:', JSON.stringify(filters));
+    console.log('📥 Request filters:', JSON.stringify(filters));
     
-    // Get more tracks than needed to account for filtering
-    // Note: Removed offset parameter as it causes 400 errors with Spotify API
-    const requestLimit = Math.min((filters.limit || 10) * 3, 50); // Max 50 per request
-    tracks = await spotifyAPI.searchTracks({ ...filters, limit: requestLimit });
+    // Remove offset from filters (causes Spotify API 400 errors)
+    const { offset, ...cleanFilters } = filters;
+    const requestedLimit = filters.limit || 10;
+    
+    // Get more tracks than needed to account for duplicate filtering
+    const fetchLimit = Math.min(requestedLimit * 3, 50); // Max 50 per Spotify API
+    console.log(`🔍 Fetching ${fetchLimit} tracks (will return ${requestedLimit} after filtering)`);
+    
+    tracks = await spotifyAPI.searchTracks({ ...cleanFilters, limit: fetchLimit });
     
     // Filter out already-swiped tracks
     if (swipedTrackIds.length > 0) {
@@ -60,9 +65,9 @@ export async function POST(request: NextRequest) {
     tracks = tracks.sort(() => Math.random() - 0.5);
     
     // Limit to requested amount
-    tracks = tracks.slice(0, filters.limit || 10);
+    tracks = tracks.slice(0, requestedLimit);
     
-    console.log(`✅ Returning ${tracks.length} unique random tracks`);
+    console.log(`✅ Returning ${tracks.length} unique tracks (requested: ${requestedLimit})`);
 
     return NextResponse.json({ tracks, method });
   } catch (error: any) {
