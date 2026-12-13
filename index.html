@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f0f10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Playlist Cleaner</title>
+<style>
+:root{--bg:#0f0f10;--card:#1c1c1f;--card2:#25252a;--muted:#9a9aa2;--line:#2c2c31;--green:#1ed760;--red:#ff4d5e;--amber:#f5b942;--text:#f3f3f5}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+#app{max-width:520px;margin:0 auto;padding:16px 16px calc(90px + env(safe-area-inset-bottom));min-height:100vh}
+header.top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+header.top h1{font-size:22px;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:10px 16px;cursor:pointer}
+button.primary{background:var(--green);color:#06210f;border-color:transparent;font-weight:650}
+button.danger{background:var(--red);color:#fff;border-color:transparent;font-weight:650}
+button.ghost{background:transparent}
+button.icon{padding:8px 12px}
+button:disabled{opacity:.4;cursor:default}
+.muted{color:var(--muted)}
+.center{text-align:center;padding:36px 8px}
+.plist{list-style:none;margin:0;padding:0}
+.plist li{display:flex;gap:12px;align-items:center;padding:10px;border-radius:12px;cursor:pointer}
+.plist li:hover{background:var(--card)}
+.plist img,.ph{width:52px;height:52px;border-radius:8px;object-fit:cover;background:#333;flex:none}
+.plist b{display:block}.plist small{color:var(--muted)}
+.ph.liked{display:grid;place-items:center;background:linear-gradient(135deg,#4a2bd1,#9fd6c6);color:#fff;font-size:24px}
+.pick{display:flex;gap:10px;align-items:center;padding:8px;border-radius:10px;cursor:pointer}
+.pick:hover{background:var(--card2)}
+.pick img,.pick .ph{width:40px;height:40px;border-radius:6px}
+.pick .grow{flex:1;min-width:0}
+.pick b,.pick small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick small{color:var(--muted);font-size:12px}
+.pick.disabled{opacity:.35;pointer-events:none}
+.box details{border-top:1px solid var(--line);padding:4px 0}
+.box details summary{cursor:pointer;font-weight:600;padding:8px 0;color:#d6d6dc}
+.sum{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:8px 0}
+.sum b{text-align:right}
+.tag{font-size:11px;background:#123d24;color:var(--green);padding:1px 7px;border-radius:99px;margin-left:6px}
+.progress{height:4px;background:var(--line);border-radius:4px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--green);transition:width .2s}
+.stats{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin:6px 0 0}
+.stack{position:relative;height:min(60vh,540px);margin:12px 0 16px}
+.card{position:absolute;inset:0;background:var(--card);border-radius:20px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 10px 30px rgba(0,0,0,.45);touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .2s,opacity .2s;cursor:grab}
+.card.under{transform:scale(.94) translateY(14px);opacity:.55;pointer-events:none}
+.card .cover{width:100%;flex:1;min-height:0;object-fit:cover;background:#2a2a2e;pointer-events:none}
+.card .info{padding:14px 16px 16px}
+.card h2{margin:0 0 2px;font-size:20px;line-height:1.25}
+.card p{margin:0 0 6px;color:#d6d6dc}
+.card small{display:block;color:var(--muted);font-size:13px}
+.card small.why{color:var(--green);margin-top:3px}
+.card.placeholder{display:grid;place-items:center;cursor:default;box-shadow:none}
+.stamp{position:absolute;top:22px;padding:6px 12px;border:3px solid;border-radius:10px;font-weight:800;font-size:20px;letter-spacing:1px;opacity:0;pointer-events:none;background:rgba(0,0,0,.4)}
+.stamp.keep{left:18px;color:var(--green);transform:rotate(-12deg)}
+.stamp.trash{right:18px;color:var(--red);transform:rotate(12deg)}
+.stamp.skip{left:50%;top:38%;transform:translateX(-50%);color:var(--amber)}
+.card.show-keep .stamp.keep,.card.show-trash .stamp.trash,.card.show-skip .stamp.skip{opacity:1}
+.controls{display:flex;justify-content:center;align-items:center;gap:14px}
+.controls button{width:54px;height:54px;padding:0;font-size:20px;display:grid;place-items:center}
+.controls .big{width:68px;height:68px;font-size:28px}
+.controls .no{color:var(--red);border-color:var(--red)}
+.controls .yes{color:var(--green);border-color:var(--green)}
+.hint{color:var(--muted);font-size:12px;text-align:center;margin-top:10px}
+.commitbar{margin-top:16px;display:flex;gap:10px}.commitbar button{flex:1}
+#tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:rgba(15,15,16,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
+#tabs.hidden{display:none}
+#tabs button{flex:1;max-width:110px;min-width:0;border:0;background:none;border-radius:12px;padding:6px 2px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
+#tabs button span{font-size:20px;line-height:1.1}
+#tabs button.on{color:var(--text)}
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#2b2b31;color:var(--text);padding:10px 16px;border-radius:12px;max-width:90vw;opacity:0;transition:.25s;pointer-events:none;z-index:30;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+#busy{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:40}
+#busy.on{display:grid}
+#busy div{background:var(--card);padding:18px 22px;border-radius:14px;display:flex;gap:12px;align-items:center}
+.spin{width:20px;height:20px;border:3px solid var(--line);border-top-color:var(--green);border-radius:50%;animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:20}
+#modal.on{display:flex}
+#modal .sheet{background:var(--card);width:100%;max-width:520px;max-height:85vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom))}
+#modal h3{margin:0 0 6px}
+.mini{list-style:none;padding:0;margin:10px 0;max-height:40vh;overflow:auto}
+.mini li{padding:5px 0;border-bottom:1px solid var(--line)}
+.mini small{color:var(--muted)}
+.btns{display:flex;gap:10px;margin-top:12px}.btns button{flex:1}
+.grp{background:var(--card);border-radius:14px;padding:12px;margin-bottom:12px}
+.grp>label{display:flex;gap:8px;align-items:center;font-weight:600}
+.grp ul{list-style:none;margin:8px 0 0;padding:0}
+.grp li{display:flex;align-items:center;gap:6px}
+.grp li label{display:flex;gap:10px;align-items:center;padding:6px;border-radius:10px;flex:1;min-width:0;cursor:pointer}
+.grp li label:hover{background:var(--card2)}
+.grp img{width:44px;height:44px;border-radius:6px;object-fit:cover;flex:none;background:#333}
+.grp .t{min-width:0}
+.grp .t b,.grp .t small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grp .t small{color:var(--muted);font-size:12px}
+.badge{font-size:11px;padding:2px 8px;border-radius:99px;font-weight:700;white-space:nowrap}
+.badge.exact{background:#123d24;color:var(--green)}
+.badge.isrc{background:#3d3312;color:var(--amber)}
+.badge.fuzzy{background:#2e2e35;color:#cfcfd6}
+input[type=text],select{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;width:100%}
+input[type=checkbox],input[type=radio]{accent-color:var(--green);width:18px;height:18px;flex:none}
+.row{display:flex;align-items:center;gap:10px;margin:10px 0}
+.row label{white-space:nowrap}
+.box .row label{white-space:normal}
+.trow{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.trow img{width:44px;height:44px;border-radius:6px;object-fit:cover;flex:none;background:#333}
+.trow .grow{flex:1;min-width:0}
+.trow b,.trow small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trow small{color:var(--muted);font-size:12px}
+.trow button{padding:7px 11px}
+.box{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.box h3{margin:0 0 8px;font-size:16px}
+.box ol{padding-left:20px;margin:6px 0}.box li{margin:4px 0}
+code{background:#000;padding:2px 6px;border-radius:6px;word-break:break-all;font-size:13px}
+.warn{background:#3d1d12;color:#ffb39a;padding:10px 12px;border-radius:10px;margin:8px 0}
+.sticky{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom));padding-top:10px;display:flex;gap:10px}
+.sticky button{flex:1;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+a{color:var(--green)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav id="tabs" class="hidden">
+  <button data-tab="clean"><span>🃏</span>Aufräumen</button>
+  <button data-tab="discover"><span>✨</span>Entdecken</button>
+  <button data-tab="dupes"><span>👯</span>Duplikate</button>
+  <button data-tab="merge"><span>🔀</span>Mergen</button>
+  <button data-tab="trash"><span>🗑</span>Papierkorb</button>
+  <button data-tab="settings"><span>⚙️</span>Einstellungen</button>
+</nav>
+<div id="toast"></div>
+<div id="busy"><div><span class="spin"></span><span id="busytext">Lädt …</span></div></div>
+<div id="modal"><div class="sheet"></div></div>
+
+<script>
+'use strict';
+/* =========================================================
+   Playlist Cleaner – persönliches Tool zum Aufräumen von
+   Spotify-Playlists. Läuft komplett im Browser (PKCE-Login).
+   ========================================================= */
+
+const TRASH_NAME = '🗑 Papierkorb';
+const SCOPES = [
+  'playlist-read-private', 'playlist-read-collaborative',
+  'playlist-modify-private', 'playlist-modify-public',
+  'user-read-playback-state', 'user-modify-playback-state',
+  'streaming', 'user-read-email', 'user-read-private',
+  'user-library-read', 'user-library-modify',
+  'user-top-read', 'user-follow-read'
+].join(' ');
+const LIKED = 'liked';               // virtuelle "Playlist" für die Lieblingssongs
+const LIKED_NAME = 'Lieblingssongs';
+const isLiked = pid => pid === LIKED;
+const REDIRECT = location.origin + location.pathname;
+const API = 'https://api.spotify.com/v1';
+const TOKEN_URL = 'https://accounts.spotify.com/api/token';
+
+/* ---------- kleine Helfer ---------- */
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS = {
+  get(k, d = null) { try { const v = localStorage.getItem('pc_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('pc_' + k, JSON.stringify(v)); } catch (e) { console.warn('Speichern fehlgeschlagen', e); } },
+  del(k) { try { localStorage.removeItem('pc_' + k); } catch {} }
+};
+const fmtDur = ms => { if (!ms) return ''; const s = Math.round(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const fmtDate = d => d ? new Date(d).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '–';
+const artistsOf = t => (t.artists || []).map(a => a.name).join(', ') || t.show?.name || '';
+const coverOf = (t, small) => { const im = t.album?.images || t.images || []; return (small ? im[im.length - 1] : im[0])?.url || ''; };
+const plImg = p => { const im = p.images || []; return im.length ? im[im.length - 1].url : ''; };
+const countOf = p => p.items?.total ?? p.tracks?.total ?? 0;
+const chunk = (a, n) => { const o = []; for (let i = 0; i < a.length; i += n) o.push(a.slice(i, i + n)); return o; };
+
+let toastTimer;
+function toast(msg, ms = 3500) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), ms);
+}
+function busy(text) {
+  $('#busy').classList.toggle('on', !!text);
+  if (text) $('#busytext').textContent = text;
+}
+function modal(html) {
+  const m = $('#modal');
+  if (!html) { m.classList.remove('on'); return; }
+  m.querySelector('.sheet').innerHTML = html; m.classList.add('on');
+}
+
+/* ---------- Zustand ---------- */
+const state = {
+  tab: 'clean', loggedIn: false, me: null, playlists: [], trash: null,
+  clean: null,      // { pid, name, deck, decisions, history, pos }
+  dup: null,        // { pid, name, items, groups, on, keep }
+  trashView: null,  // { items } | { loading:true }
+  animating: false
+};
+
+/* =========================================================
+   Login (Authorization Code + PKCE, ohne Server)
+   ========================================================= */
+function b64url(buf) {
+  let s = ''; new Uint8Array(buf).forEach(b => s += String.fromCharCode(b));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function randStr(n = 64) { const a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a).slice(0, n); }
+
+async function login() {
+  const clientId = LS.get('client_id');
+  if (!clientId) { state.tab = 'settings'; render(); return toast('Bitte zuerst deine Client ID eintragen'); }
+  const verifier = randStr(64);
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  const st = randStr(16);
+  LS.set('verifier', verifier); LS.set('oauth_state', st);
+  location.href = 'https://accounts.spotify.com/authorize?' + new URLSearchParams({
+    client_id: clientId, response_type: 'code', redirect_uri: REDIRECT,
+    code_challenge_method: 'S256', code_challenge: challenge, scope: SCOPES, state: st
+  });
+}
+
+async function handleCallback() {
+  const p = new URLSearchParams(location.search);
+  if (!p.has('code') && !p.has('error')) return;
+  history.replaceState(null, '', REDIRECT);
+  if (p.get('error')) throw new Error(p.get('error'));
+  if (p.get('state') !== LS.get('oauth_state')) throw new Error('Login-Status passt nicht, bitte nochmal versuchen');
+  const res = await fetch(TOKEN_URL, {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'authorization_code', code: p.get('code'), redirect_uri: REDIRECT,
+      client_id: LS.get('client_id'), code_verifier: LS.get('verifier')
+    })
+  });
+  const j = await res.json();
+  if (!res.ok) throw new Error(j.error_description || j.error || 'Token-Fehler');
+  saveTokens(j);
+  LS.del('verifier'); LS.del('oauth_state');
+}
+
+function saveTokens(j) {
+  const old = LS.get('tokens') || {};
+  LS.set('tokens', {
+    access_token: j.access_token,
+    refresh_token: j.refresh_token || old.refresh_token,
+    scope: j.scope || old.scope || '',
+    expires_at: Date.now() + (j.expires_in - 60) * 1000
+  });
+}
+
+let refreshing = null;
+async function getToken() {
+  const t = LS.get('tokens');
+  if (!t) return null;
+  if (Date.now() < t.expires_at) return t.access_token;
+  if (!refreshing) refreshing = (async () => {
+    const res = await fetch(TOKEN_URL, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: t.refresh_token, client_id: LS.get('client_id') })
+    });
+    const j = await res.json();
+    if (!res.ok) { LS.del('tokens'); state.loggedIn = false; throw new Error('Sitzung abgelaufen – bitte neu einloggen'); }
+    saveTokens(j);
+    return j.access_token;
+  })().finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+function logout() {
+  LS.del('tokens');
+  try { player.sdk?.disconnect(); } catch {}
+  location.reload();
+}
+
+/* =========================================================
+   Web-API-Zugriff mit Refresh + Rate-Limit-Handling
+   ========================================================= */
+async function api(method, path, body, attempt = 0) {
+  const token = await getToken();
+  if (!token) throw new Error('Nicht eingeloggt');
+  const res = await fetch(path.startsWith('http') ? path : API + path, {
+    method,
+    headers: { Authorization: 'Bearer ' + token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  if (res.status === 401 && attempt < 1) {
+    const t = LS.get('tokens'); if (t) { t.expires_at = 0; LS.set('tokens', t); }
+    return api(method, path, body, attempt + 1);
+  }
+  if (res.status === 429) {
+    let j = null; try { j = await res.clone().json(); } catch {}
+    if (j?.error?.reason === 'QUOTA_EXCEEDED') throw new Error('Spotify-Kontingent für heute aufgebraucht – später nochmal versuchen');
+    if (attempt < 5) {
+      const ra = Number(res.headers.get('Retry-After')) || 2 ** attempt;
+      await sleep(Math.min(ra, 30) * 1000);
+      return api(method, path, body, attempt + 1);
+    }
+  }
+  if (res.status === 204) return null;
+  const text = await res.text();
+  let data = null; try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!res.ok) {
+    const e = new Error(`Spotify ${res.status}: ${data?.error?.message || res.statusText}`);
+    e.status = res.status; throw e;
+  }
+  return data;
+}
+
+async function getAll(path) {
+  const out = []; let url = path;
+  while (url) { const p = await api('GET', url); out.push(...(p?.items || [])); url = p?.next; }
+  return out;
+}
+
+/* ---------- Playlists & Songs ---------- */
+async function loadMe() { state.me = await api('GET', '/me'); }
+
+async function loadPlaylists() {
+  const all = await getAll('/me/playlists?limit=50');
+  // Nur eigene Playlists: nur deren Inhalt liefert die API, und nur die darfst du ändern
+  state.playlists = all.filter(p => p && p.owner?.id === state.me.id);
+  // Gefolgte Playlists anderer Leute – nur als Quelle zum Mergen
+  state.followed = all.filter(p => p && p.owner?.id !== state.me.id);
+  state.albums = null;   // gespeicherte Alben werden erst im Merge-Tab geladen
+  // Lieblingssongs als erste "Playlist"
+  const granted = LS.get('tokens')?.scope || '';
+  state.needsReauth = !['user-library-read', 'user-top-read', 'user-follow-read'].every(x => granted.includes(x));
+  if (!state.needsReauth) {
+    try {
+      const l = await api('GET', '/me/tracks?limit=1');
+      state.playlists.unshift({ id: LIKED, name: LIKED_NAME, liked: true, images: [], owner: { id: state.me.id }, items: { total: l?.total ?? 0 } });
+    } catch (e) { if (e.status === 401 || e.status === 403) state.needsReauth = true; else throw e; }
+  }
+  const tid = LS.get('trash_id');
+  const tp = state.playlists.find(p => p.id === tid) || state.playlists.find(p => p.name === TRASH_NAME);
+  state.trash = tp || null;
+  if (tp) LS.set('trash_id', tp.id);
+}
+
+async function ensureTrash() {
+  if (state.trash) return state.trash.id;
+  const p = await api('POST', '/me/playlists', {
+    name: TRASH_NAME, public: false,
+    description: 'Aussortiert mit Playlist Cleaner. Hier prüfen, wiederherstellen oder endgültig löschen.'
+  });
+  state.trash = p; LS.set('trash_id', p.id); state.playlists.unshift(p);
+  return p.id;
+}
+
+// Liefert Songs mit ihrer echten Position (index) in der Playlist. Lokale Dateien werden übersprungen.
+const isAlbum = id => String(id).startsWith('album:');
+const isFollowed = id => !!state.followed?.some(p => p.id === id);
+
+async function loadSavedAlbums() {
+  const raw = await getAll('/me/albums?limit=50');
+  state.albums = raw.map(x => x.album).filter(Boolean)
+    .map(a => ({ id: 'album:' + a.id, albumId: a.id, name: a.name, artist: (a.artists || []).map(x => x.name).join(', '),
+                 images: a.images || [], release_date: a.release_date, total: a.total_tracks ?? a.tracks?.total ?? 0 }));
+}
+
+function sourceName(id) {
+  if (isAlbum(id)) return state.albums?.find(a => a.id === id)?.name || 'Album';
+  return (state.playlists.find(p => p.id === id) || state.followed?.find(p => p.id === id))?.name || id;
+}
+
+async function loadAlbumItems(id) {
+  const a = state.albums?.find(x => x.id === id);
+  const albumId = id.slice(6);
+  const raw = await getAll(`/albums/${albumId}/tracks?limit=50`);
+  const meta = { name: a?.name, images: a?.images || [], release_date: a?.release_date };
+  return raw.filter(t => t?.uri).map((t, i) => ({ index: i, added_at: null, t: { ...t, album: t.album || meta } }));
+}
+
+async function loadItems(pid) {
+  if (isAlbum(pid)) return loadAlbumItems(pid);
+  if (isFollowed(pid)) {
+    // Im Development Mode gibt Spotify den Inhalt fremder Playlists nicht heraus
+    let raw;
+    try { raw = await getAll(`/playlists/${pid}/items?limit=100&additional_types=track,episode`); }
+    catch (e) { if (e.status === 403 || e.status === 404) raw = []; else throw e; }
+    const p = state.followed.find(x => x.id === pid);
+    if (!raw.length && countOf(p) > 0) { const e = new Error('locked'); e.locked = true; throw e; }
+    return raw.map((it, i) => { const t = it?.item || it?.track; return t ? { index: i, added_at: it.added_at, t } : null; })
+      .filter(x => x && x.t.uri && !x.t.is_local);
+  }
+  const raw = isLiked(pid)
+    ? await getAll('/me/tracks?limit=50')
+    : await getAll(`/playlists/${pid}/items?limit=100&additional_types=track,episode`);
+  return raw.map((it, i) => {
+    const t = it?.item || it?.track;
+    return t ? { index: i, added_at: it.added_at, t } : null;
+  }).filter(x => x && x.t.uri && !x.t.is_local && !x.t.uri.startsWith('spotify:local'));
+}
+
+async function addItems(pid, uris, position) {
+  if (isLiked(pid)) {   // Lieblingssongs: speichern landet immer ganz oben (neuestes Datum)
+    for (const c of chunk([...uris].reverse(), 40)) await api('PUT', '/me/library?uris=' + encodeURIComponent(c.join(',')));
+    return;
+  }
+  let off = 0;
+  for (const c of chunk(uris, 100)) {
+    const body = { uris: c };
+    if (position != null) body.position = position + off;
+    await api('POST', `/playlists/${pid}/items`, body);
+    off += c.length;
+  }
+}
+
+// Achtung: Spotify entfernt dabei ALLE Vorkommen einer URI in der Playlist.
+async function removeItems(pid, uris) {
+  if (isLiked(pid)) {
+    for (const c of chunk([...new Set(uris)], 40)) await api('DELETE', '/me/library?uris=' + encodeURIComponent(c.join(',')));
+    return;
+  }
+  for (const c of chunk([...new Set(uris)], 100)) {
+    await api('DELETE', `/playlists/${pid}/items`, { items: c.map(uri => ({ uri })) });
+  }
+}
+
+async function playlistTotal(pid) {
+  if (isLiked(pid)) return 0;
+  const p = await api('GET', `/playlists/${pid}/items?limit=1`);
+  return p?.total ?? 0;
+}
+
+/* ---------- Backups & Papierkorb-Herkunft ---------- */
+function backup(pid, name, items) {
+  const b = LS.get('backups', {});
+  (b[pid] ||= []).unshift({ at: new Date().toISOString(), name, uris: items.map(x => x.t.uri) });
+  b[pid] = b[pid].slice(0, 3);
+  LS.set('backups', b);
+}
+
+function rememberOrigin(items, uris, pid, name) {
+  const meta = LS.get('trash_meta', {});
+  for (const u of uris) {
+    const occ = items.find(x => x.t.uri === u);
+    const list = (meta[u] || []).filter(o => o.src !== pid);
+    list.push({ src: pid, srcName: name, pos: occ ? occ.index : null, at: Date.now() });
+    meta[u] = list;
+  }
+  LS.set('trash_meta', meta);
+}
+
+async function moveToTrash(items, uris, pid, name) {
+  const tid = await ensureTrash();
+  const existing = new Set((await loadItems(tid)).map(x => x.t.uri));
+  await addItems(tid, uris.filter(u => !existing.has(u)));   // erst kopieren …
+  rememberOrigin(items, uris, pid, name);
+  await removeItems(pid, uris);                               // … dann entfernen
+  const p = state.playlists.find(x => x.id === pid);
+  if (p) { const o = p.items || p.tracks; if (o) o.total = Math.max(0, (o.total || 0) - uris.length); }
+}
+
+/* =========================================================
+   Wiedergabe (Web Playback SDK am Rechner, sonst Spotify-App)
+   ========================================================= */
+const player = { sdk: null, deviceId: null, current: null, playing: false, wanted: false, activated: false };
+const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+function initSDK() {
+  if (isMobile || player.sdk) return;
+  window.onSpotifyWebPlaybackSDKReady = () => {
+    const p = new Spotify.Player({
+      name: 'Playlist Cleaner',
+      getOAuthToken: cb => getToken().then(cb).catch(() => {}),
+      volume: 0.7
+    });
+    p.addListener('ready', ({ device_id }) => { player.deviceId = device_id; });
+    p.addListener('not_ready', () => { player.deviceId = null; });
+    p.addListener('account_error', () => toast('Wiedergabe im Browser braucht Spotify Premium'));
+    p.addListener('initialization_error', e => console.warn('SDK', e));
+    p.addListener('authentication_error', e => console.warn('SDK', e));
+    p.addListener('player_state_changed', s => { player.playing = !!s && !s.paused; updatePlayBtns(); });
+    p.connect();
+    player.sdk = p;
+  };
+  const s = document.createElement('script');
+  s.src = 'https://sdk.scdn.co/spotify-player.js';
+  document.head.appendChild(s);
+}
+
+async function pickDevice() {
+  if (player.deviceId) return player.deviceId;
+  const d = await api('GET', '/me/player/devices');
+  const list = d?.devices || [];
+  const dev = list.find(x => x.is_active) || list.find(x => x.type === 'Smartphone') || list[0];
+  return dev?.id || null;
+}
+
+async function play(t) {
+  try {
+    if (player.sdk && !player.activated) { try { await player.sdk.activateElement(); } catch {} player.activated = true; }
+    const dev = await pickDevice();
+    if (!dev) return toast('Kein Wiedergabegerät gefunden – öffne die Spotify-App und spiel kurz irgendeinen Song an', 5000);
+    const off = Number(LS.get('start_offset', 30)) * 1000;
+    const pos = Math.max(0, Math.min(off, (t.duration_ms || 0) - 15000));
+    await api('PUT', `/me/player/play?device_id=${encodeURIComponent(dev)}`, { uris: [t.uri], position_ms: pos });
+    player.current = t.uri; player.playing = true; player.wanted = true;
+  } catch (e) { toast(e.message); }
+  updatePlayBtns();
+}
+
+async function pause() {
+  player.wanted = false; player.playing = false; updatePlayBtns();
+  try {
+    if (player.sdk && player.deviceId) await player.sdk.pause();
+    else await api('PUT', '/me/player/pause');
+  } catch (e) { /* schon pausiert */ }
+}
+
+function togglePlay(t) {
+  if (player.current === t.uri && player.playing) pause(); else play(t);
+}
+
+function updatePlayBtns() {
+  document.querySelectorAll('[data-play-uri]').forEach(b => {
+    b.textContent = (player.current === b.dataset.playUri && player.playing) ? '⏸' : '▶';
+  });
+}
+
+/* =========================================================
+   Aufräumen (Swipe)
+   ========================================================= */
+function sortDeck(items, mode) {
+  const a = items.slice();
+  if (mode === 'shuffle') for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  if (mode === 'oldest') a.sort((x, y) => (x.added_at || '').localeCompare(y.added_at || ''));
+  if (mode === 'newest') a.sort((x, y) => (y.added_at || '').localeCompare(x.added_at || ''));
+  return a;
+}
+
+function saveSession() {
+  const c = state.clean; if (!c) return;
+  LS.set('session_' + c.pid, { decisions: c.decisions, order: c.deck.map(x => x.t.uri) });
+}
+function firstUndecided(from = 0) {
+  const c = state.clean;
+  for (let i = from; i < c.deck.length; i++) if (!c.decisions[c.deck[i].t.uri]) return i;
+  return c.deck.length;
+}
+
+async function openClean(id) {
+  const p = state.playlists.find(x => x.id === id);
+  const order = LS.get('order', 'orig');
+  busy('Lade Songs …');
+  try {
+    const items = await loadItems(id);
+    const seen = new Set();
+    const uniq = items.filter(x => !seen.has(x.t.uri) && seen.add(x.t.uri));
+    const sess = LS.get('session_' + id);
+    let deck;
+    if (sess?.order) {
+      const m = new Map(uniq.map(x => [x.t.uri, x]));
+      deck = sess.order.map(u => m.get(u)).filter(Boolean);
+      const inDeck = new Set(deck.map(x => x.t.uri));
+      deck.push(...uniq.filter(x => !inDeck.has(x.t.uri)));
+    } else deck = sortDeck(uniq, order);
+    state.clean = { pid: id, name: p?.name || 'Playlist', deck, decisions: sess?.decisions || {}, history: [], pos: 0 };
+    state.clean.pos = firstUndecided(0);
+    saveSession();
+  } catch (e) { toast(e.message); }
+  finally { busy(false); }
+  render();
+}
+
+function decide(kind) {
+  const c = state.clean; const item = c.deck[c.pos]; if (!item) return;
+  c.decisions[item.t.uri] = kind;
+  c.history.push(c.pos);
+  c.pos = firstUndecided(c.pos + 1);
+  saveSession();
+  render();
+}
+
+function undo() {
+  const c = state.clean; if (!c?.history.length) return toast('Nichts zum Rückgängigmachen');
+  const i = c.history.pop();
+  delete c.decisions[c.deck[i].t.uri];
+  c.pos = i; saveSession(); render();
+}
+
+function fly(kind) {
+  const el = $('.card.top'); if (!el || state.animating) return;
+  state.animating = true;
+  const x = kind === 'keep' ? 1 : kind === 'trash' ? -1 : 0;
+  el.classList.add('show-' + kind);
+  el.style.transition = 'transform .25s ease, opacity .25s ease';
+  el.style.transform = kind === 'skip' ? 'translateY(-120%)' : `translateX(${x * 150}%) rotate(${x * 18}deg)`;
+  el.style.opacity = '0';
+  setTimeout(() => { state.animating = false; state.tab === 'discover' ? discDecide(kind) : decide(kind); }, 230);
+}
+
+function bindCard(el) {
+  let sx = 0, sy = 0, dx = 0, dy = 0, drag = false;
+  const stamps = { keep: el.querySelector('.stamp.keep'), trash: el.querySelector('.stamp.trash'), skip: el.querySelector('.stamp.skip') };
+  const reset = () => { Object.values(stamps).forEach(s => s.style.opacity = ''); };
+  el.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    drag = true; sx = e.clientX; sy = e.clientY; dx = dy = 0;
+    el.setPointerCapture(e.pointerId); el.style.transition = 'none';
+  });
+  el.addEventListener('pointermove', e => {
+    if (!drag) return;
+    dx = e.clientX - sx; dy = e.clientY - sy;
+    el.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 16}deg)`;
+    stamps.keep.style.opacity = Math.max(0, Math.min(1, dx / 100));
+    stamps.trash.style.opacity = Math.max(0, Math.min(1, -dx / 100));
+    stamps.skip.style.opacity = Math.abs(dx) < 50 ? Math.max(0, Math.min(1, -dy / 120)) : 0;
+  });
+  const end = () => {
+    if (!drag) return; drag = false; el.style.transition = '';
+    if (dx > 100) fly('keep');
+    else if (dx < -100) fly('trash');
+    else if (dy < -120 && Math.abs(dx) < 60) fly('skip');
+    else { el.style.transform = ''; reset(); }
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+}
+
+function openCommit() {
+  const c = state.clean;
+  const list = c.deck.filter(x => c.decisions[x.t.uri] === 'trash');
+  if (!list.length) return toast('Noch nichts zum Löschen markiert');
+  modal(`<h3>${list.length} Song${list.length > 1 ? 's' : ''} in den Papierkorb verschieben?</h3>
+    <p class="muted">Sie werden aus „${esc(c.name)}“ entfernt und landen in „${esc(TRASH_NAME)}“. Dort kannst du sie wiederherstellen oder endgültig löschen.</p>
+    <ul class="mini">${list.map(x => `<li>${esc(x.t.name)} <small>· ${esc(artistsOf(x.t))}</small></li>`).join('')}</ul>
+    <div class="btns"><button class="ghost" data-a="closeModal">Abbrechen</button><button class="danger" data-a="commitClean">Verschieben</button></div>`);
+}
+
+async function commitClean() {
+  modal(null);
+  const c = state.clean;
+  const uris = Object.keys(c.decisions).filter(u => c.decisions[u] === 'trash');
+  if (!uris.length) return;
+  busy('Verschiebe in den Papierkorb …');
+  try {
+    const items = await loadItems(c.pid);
+    backup(c.pid, c.name, items);
+    await moveToTrash(items, uris, c.pid, c.name);
+    uris.forEach(u => c.decisions[u] = 'done');
+    c.deck = c.deck.filter(x => c.decisions[x.t.uri] !== 'done');
+    c.history = []; c.pos = firstUndecided(0);
+    saveSession();
+    toast(`${uris.length} Song${uris.length > 1 ? 's' : ''} im Papierkorb`);
+  } catch (e) { toast(e.message, 6000); }
+  finally { busy(false); render(); }
+}
+
+function retrySkipped() {
+  const c = state.clean;
+  for (const u in c.decisions) if (c.decisions[u] === 'skip') delete c.decisions[u];
+  c.history = []; c.pos = firstUndecided(0); saveSession(); render();
+}
+function restartClean() {
+  const c = state.clean;
+  for (const u in c.decisions) if (c.decisions[u] !== 'done') delete c.decisions[u];
+  c.history = []; c.pos = 0; saveSession(); render();
+}
+
+/* =========================================================
+   Duplikate
+   ========================================================= */
+function norm(s) {
+  return (s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .replace(/\s*[-–(\[]\s*(\d{4}\s*)?(digital(ly)?\s*)?(remaster(ed)?|deluxe( edition)?|mono|stereo|bonus track|album version|single version|explicit)[^)\]]*[)\]]?/g, '')
+    .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function findDuplicates(items) {
+  const parent = items.map((_, i) => i);
+  const f = x => parent[x] === x ? x : (parent[x] = f(parent[x]));
+  const u = (a, b) => { a = f(a); b = f(b); if (a !== b) parent[Math.max(a, b)] = Math.min(a, b); };
+  const by = key => { const m = new Map(); items.forEach((x, i) => { const k = key(x); if (!k) return; m.has(k) ? u(m.get(k), i) : m.set(k, i); }); };
+  by(x => x.t.uri);
+  by(x => x.t.external_ids?.isrc);
+  const buckets = new Map();
+  items.forEach((x, i) => {
+    const title = norm(x.t.name); if (!title) return;
+    const k = title + '|' + norm(x.t.artists?.[0]?.name);
+    if (!buckets.has(k)) buckets.set(k, []);
+    buckets.get(k).push(i);
+  });
+  for (const arr of buckets.values())
+    for (let a = 0; a < arr.length; a++) for (let b = a + 1; b < arr.length; b++)
+      if (Math.abs((items[arr[a]].t.duration_ms || 0) - (items[arr[b]].t.duration_ms || 0)) <= 3000) u(arr[a], arr[b]);
+
+  const groups = new Map();
+  items.forEach((_, i) => { const r = f(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(i); });
+  return [...groups.values()].filter(g => g.length > 1).map(g => {
+    const uris = new Set(g.map(i => items[i].t.uri));
+    const isrcs = new Set(g.map(i => items[i].t.external_ids?.isrc));
+    const type = uris.size === 1 ? 'exact' : (isrcs.size === 1 && !isrcs.has(undefined)) ? 'isrc' : 'fuzzy';
+    return { idx: g, type };
+  });
+}
+
+async function openDupes(id) {
+  const p = state.playlists.find(x => x.id === id);
+  busy('Suche Duplikate …');
+  try {
+    const items = await loadItems(id);
+    const groups = findDuplicates(items);
+    state.dup = {
+      pid: id, name: p?.name || 'Playlist', items, groups,
+      on: groups.map(g => g.type !== 'fuzzy'),
+      keep: groups.map(g => g.idx[0])   // standardmäßig: vorderste Position behalten
+    };
+  } catch (e) { toast(e.message); }
+  finally { busy(false); }
+  render();
+}
+
+function openDupCommit() {
+  const d = state.dup;
+  const n = d.on.filter(Boolean).length;
+  if (!n) return toast('Keine Gruppe ausgewählt');
+  const removeCount = d.groups.reduce((s, g, gi) => s + (d.on[gi] ? g.idx.length - 1 : 0), 0);
+  modal(`<h3>${n} Gruppe${n > 1 ? 'n' : ''} bereinigen?</h3>
+    <p class="muted">${removeCount} Eintr${removeCount > 1 ? 'äge werden' : 'ag wird'} aus „${esc(d.name)}“ entfernt. Andere Versionen eines Songs landen im Papierkorb; reine Kopien werden einfach entfernt, weil der Song ja bleibt.</p>
+    <p class="muted">Hinweis: Bei exakten Kopien bekommt der behaltene Eintrag ein neues „hinzugefügt am“-Datum (Spotify-Einschränkung).</p>
+    <div class="btns"><button class="ghost" data-a="closeModal">Abbrechen</button><button class="danger" data-a="applyDupes">Bereinigen</button></div>`);
+}
+
+async function applyDupes() {
+  modal(null);
+  const d = state.dup, items = d.items;
+  busy('Bereinige Duplikate …');
+  try {
+    const fresh = await loadItems(d.pid);
+    if (fresh.length !== items.length || fresh.some((x, i) => x.t.uri !== items[i].t.uri || x.index !== items[i].index)) {
+      throw new Error('Die Playlist hat sich inzwischen geändert – bitte neu analysieren');
+    }
+    backup(d.pid, d.name, items);
+    const removeIdx = new Set(), keepIdx = new Set();
+    d.groups.forEach((g, gi) => {
+      if (!d.on[gi]) return;
+      keepIdx.add(d.keep[gi]);
+      g.idx.forEach(i => { if (i !== d.keep[gi]) removeIdx.add(i); });
+    });
+    const delUris = new Set([...removeIdx].map(i => items[i].t.uri));
+    const keptUris = new Set([...keepIdx].map(i => items[i].t.uri));
+    const toTrash = [...delUris].filter(u => !keptUris.has(u));     // andere Versionen → Papierkorb
+    const readd = [...keepIdx].filter(i => delUris.has(items[i].t.uri))
+      .sort((a, b) => items[a].index - items[b].index);           // exakte Kopien: behaltenen Eintrag wieder einsetzen
+
+    if (toTrash.length) {
+      const tid = await ensureTrash();
+      const existing = new Set((await loadItems(tid)).map(x => x.t.uri));
+      await addItems(tid, toTrash.filter(u => !existing.has(u)));
+      rememberOrigin(items, toTrash, d.pid, d.name);
+    }
+    await removeItems(d.pid, [...delUris]);
+    const removedPos = [...removeIdx].map(i => items[i].index);
+    for (const k of readd) {
+      const pos = items[k].index - removedPos.filter(r => r < items[k].index).length;
+      await addItems(d.pid, [items[k].t.uri], pos);
+    }
+    toast(`Fertig: ${removeIdx.size} Duplikat${removeIdx.size > 1 ? 'e' : ''} entfernt`);
+    LS.del('session_' + d.pid);
+    await openDupes(d.pid);
+  } catch (e) { toast(e.message, 6000); busy(false); render(); }
+}
+
+/* =========================================================
+   Playlists zusammenführen (mergen)
+   ========================================================= */
+function mergeState() {
+  return state.merge ||= { sources: [], target: '', newName: '', skipDupes: true, emptySources: false };
+}
+
+async function previewMerge() {
+  const m = mergeState();
+  const srcs = m.sources.filter(id => id !== m.target);
+  if (!srcs.length) return toast('Wähle mindestens eine Quelle');
+  if (!m.target) return toast('Wähle ein Ziel');
+  if (m.target === '__new' && !m.newName.trim()) return toast('Gib der neuen Playlist einen Namen');
+  busy('Berechne Vorschau …');
+  try {
+    const targetItems = m.target === '__new' ? [] : await loadItems(m.target);
+    const haveUri = new Set(targetItems.map(x => x.t.uri));
+    const haveIsrc = new Set(targetItems.map(x => x.t.external_ids?.isrc).filter(Boolean));
+    const uris = [], perSource = [], sourceItems = {};
+    let skipped = 0;
+    const locked = [];
+    for (const id of srcs) {
+      let items;
+      try { items = await loadItems(id); }
+      catch (e) { if (e.locked) { locked.push(sourceName(id)); continue; } throw e; }
+      sourceItems[id] = items;
+      let added = 0;
+      for (const x of items) {
+        const isrc = x.t.external_ids?.isrc;
+        if (m.skipDupes && (haveUri.has(x.t.uri) || (isrc && haveIsrc.has(isrc)))) { skipped++; continue; }
+        uris.push(x.t.uri); haveUri.add(x.t.uri); if (isrc) haveIsrc.add(isrc); added++;
+      }
+      perSource.push({ id, name: sourceName(id), total: items.length, added });
+    }
+    m.plan = { srcs: srcs.filter(id => sourceItems[id]), uris, perSource, skipped, targetItems, sourceItems };
+    const tName = m.target === '__new' ? m.newName.trim() + ' (neu)' : state.playlists.find(p => p.id === m.target)?.name;
+    modal(`<h3>Vorschau</h3>
+      <div class="sum">${perSource.map(s => `<span>aus „${esc(s.name)}“</span><b>${s.added} von ${s.total}</b>`).join('')}
+        <span class="muted">übersprungen (schon vorhanden)</span><b class="muted">${skipped}</b></div>
+      <p><b>${uris.length} Song${uris.length === 1 ? '' : 's'}</b> kommen ans Ende von „${esc(tName)}“.</p>
+      ${locked.length ? `<div class="warn">Spotify gibt den Inhalt dieser fremden Playlist${locked.length > 1 ? 's' : ''} nicht frei: <b>${locked.map(esc).join(', ')}</b>.<br>
+        So geht's trotzdem: In der Spotify-App die Playlist öffnen → <b>⋯</b> → <b>„Zu anderer Playlist hinzufügen“</b> → eine eigene Playlist wählen. Die kannst du dann hier mergen.</div>` : ''}
+      ${isLiked(m.target) ? `<p class="muted">Bei den Lieblingssongs landen neue Songs ganz oben, weil Spotify nach Datum sortiert.</p>` : ''}
+      ${m.emptySources ? `<p class="warn">Danach werden die Quell-Playlists geleert. Die leeren Playlists kannst du in der Spotify-App löschen (das geht über die API nicht mehr).</p>` : ''}
+      <div class="btns"><button class="ghost" data-a="closeModal">Abbrechen</button><button class="primary" data-a="runMerge" ${uris.length || m.emptySources ? '' : 'disabled'}>Zusammenführen</button></div>`);
+  } catch (e) { toast(e.message, 6000); }
+  finally { busy(false); }
+}
+
+async function runMerge() {
+  modal(null);
+  const m = mergeState(), plan = m.plan; if (!plan) return;
+  busy('Führe zusammen …');
+  try {
+    let target = m.target;
+    if (target === '__new') {
+      const p = await api('POST', '/me/playlists', { name: m.newName.trim(), public: false, description: 'Zusammengeführt mit Playlist Cleaner' });
+      target = p.id;
+    } else {
+      backup(target, state.playlists.find(p => p.id === target)?.name, plan.targetItems);
+    }
+    await addItems(target, plan.uris);
+    if (m.emptySources) {
+      for (const id of plan.srcs) {
+        if (isLiked(id) || isAlbum(id) || isFollowed(id)) continue;   // nur eigene Playlists werden geleert
+        const items = plan.sourceItems[id];
+        backup(id, state.playlists.find(p => p.id === id)?.name, items);
+        await removeItems(id, items.map(x => x.t.uri));
+        LS.del('session_' + id);
+      }
+    }
+    LS.del('session_' + target);
+    if (state.clean && [target, ...plan.srcs].includes(state.clean.pid)) state.clean = null;
+    toast(`${plan.uris.length} Song${plan.uris.length === 1 ? '' : 's'} zusammengeführt`);
+    state.merge = null;
+    await loadPlaylists();
+  } catch (e) { toast(e.message, 6000); }
+  finally { busy(false); render(); }
+}
+
+function viewMerge() {
+  const m = mergeState();
+  const pls = state.playlists.filter(p => p.id !== state.trash?.id);
+  if (state.albums === null && !state.loadingAlbums && !state.needsReauth) {
+    state.loadingAlbums = true;
+    loadSavedAlbums().catch(e => { state.albums = []; toast(e.message); })
+      .finally(() => { state.loadingAlbums = false; if (state.tab === 'merge') render(); });
+  }
+  const pick = (id, thumb, name, sub) => `<label class="pick ${id === m.target ? 'disabled' : ''}" data-name="${esc((name + ' ' + sub).toLowerCase())}">
+      <input type="checkbox" data-a="mergeSrc" data-id="${esc(id)}" ${m.sources.includes(id) && id !== m.target ? 'checked' : ''}>
+      ${thumb}<span class="grow"><b>${esc(name)}</b><small>${esc(sub)}</small></span></label>`;
+  const sel = list => list.filter(x => m.sources.includes(x.id)).length;
+  const followed = state.followed || [], albums = state.albums || [];
+  const onlyOwn = m.sources.some(id => isLiked(id) || isAlbum(id) || isFollowed(id));
+  return reauthBanner() + `
+  <header class="top"><h1>Mergen</h1></header>
+  <p class="muted">Kopiert alle Songs aus Playlists oder Alben ans Ende einer deiner Playlists.</p>
+  <div class="box"><h3>Von${m.sources.length ? ` <span class="tag">${m.sources.length} gewählt</span>` : ''}</h3>
+    <input type="text" id="mergeFilter" placeholder="Suchen …" value="${esc(m.q || '')}" style="margin-bottom:8px" autocomplete="off">
+    <details open><summary>Meine Playlists${sel(pls) ? ` (${sel(pls)})` : ''}</summary>
+      ${pls.map(p => pick(p.id, plThumb(p), p.name, countOf(p) + ' Songs')).join('')}</details>
+    <details ${sel(followed) ? 'open' : ''}><summary>Gefolgte Playlists${sel(followed) ? ` (${sel(followed)})` : ''} · ${followed.length}</summary>
+      ${followed.length ? followed.map(p => pick(p.id, plThumb(p), p.name, 'von ' + (p.owner?.display_name || p.owner?.id || '?'))).join('') : '<p class="muted">Keine</p>'}
+      <p class="muted" style="font-size:12px;margin:6px 0 0">Spotify gibt den Inhalt fremder Playlists oft nicht frei. Die Vorschau sagt dir, ob es klappt.</p></details>
+    <details ${sel(albums) ? 'open' : ''}><summary>Gespeicherte Alben${sel(albums) ? ` (${sel(albums)})` : ''}${state.albums ? ' · ' + albums.length : ' · lädt …'}</summary>
+      ${albums.map(a => { const im = a.images[a.images.length - 1]?.url; return pick(a.id, im ? `<img src="${esc(im)}" alt="" loading="lazy">` : '<div class="ph"></div>', a.name, a.artist + ' · ' + a.total + ' Songs'); }).join('') || (state.albums ? '<p class="muted">Keine</p>' : '')}</details>
+  </div>
+  <div class="box"><h3>Nach</h3>
+    <select id="mergeTarget">
+      <option value="">– Ziel wählen –</option>
+      <option value="__new" ${m.target === '__new' ? 'selected' : ''}>➕ Neue Playlist …</option>
+      ${pls.map(p => `<option value="${esc(p.id)}" ${m.target === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+    </select>
+    ${m.target === '__new' ? `<input type="text" id="mergeName" value="${esc(m.newName)}" placeholder="Name der neuen Playlist" style="margin-top:10px">` : ''}
+  </div>
+  <div class="box"><h3>Optionen</h3>
+    <div class="row"><input type="checkbox" id="mSkip" data-a="mergeOpt" data-k="skipDupes" ${m.skipDupes ? 'checked' : ''}><label for="mSkip">Songs überspringen, die im Ziel schon sind (auch andere Versionen derselben Aufnahme)</label></div>
+    <div class="row"><input type="checkbox" id="mEmpty" data-a="mergeOpt" data-k="emptySources" ${m.emptySources ? 'checked' : ''}><label for="mEmpty" style="white-space:normal">Quell-Playlists danach leeren${onlyOwn ? ' (gilt nur für deine eigenen Playlists, nicht für Lieblingssongs, Alben oder gefolgte Playlists)' : ''}</label></div>
+  </div>
+  <div class="sticky"><button class="primary" data-a="previewMerge">Vorschau</button></div>`;
+}
+
+/* =========================================================
+   Entdecken (Discover-Swiper)
+   ========================================================= */
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pickN = (a, n) => shuffle(a).slice(0, n);
+const GENRES = ['pop', 'indie', 'indie pop', 'indie rock', 'rock', 'alternative', 'hip-hop', 'deutschrap', 'rap', 'r-n-b', 'soul', 'funk', 'jazz', 'blues', 'electronic', 'house', 'deep house', 'techno', 'drum-and-bass', 'dubstep', 'ambient', 'chill', 'lo-fi', 'singer-songwriter', 'folk', 'country', 'metal', 'punk', 'reggae', 'latin', 'k-pop', 'classical', 'schlager', 'disco', 'synthpop'];
+
+function discSettings() {
+  return state.discCfg ||= LS.get('disc_cfg', {
+    source: 'deep', inbox: '', removeSeen: true, range: 'medium_term', days: 90,
+    genre: '', yearFrom: '', yearTo: '', text: '', random: true, target: '', newName: ''
+  });
+}
+function saveDiscCfg() { LS.set('disc_cfg', state.discCfg); }
+
+const nopeSet = () => new Set(LS.get('disc_nope', []));
+function addNope(uri) { const a = LS.get('disc_nope', []); a.push(uri); LS.set('disc_nope', a.slice(-5000)); }
+function removeNope(uri) { LS.set('disc_nope', LS.get('disc_nope', []).filter(u => u !== uri)); }
+
+// Album-Tracks haben kein Album-Objekt → aus dem Album ergänzen
+async function albumTracks(album) {
+  const r = await api('GET', `/albums/${album.id}/tracks?limit=50`);
+  const meta = { id: album.id, name: album.name, images: album.images || [], release_date: album.release_date };
+  return (r?.items || []).filter(t => t?.uri).map(t => ({ ...t, album: t.album || meta }));
+}
+
+/* ---- Quellen: jede liefert mit next() ein Array an Songs oder null, wenn sie erschöpft ist ---- */
+function makeInboxGen(pid) {
+  let done = false;
+  return { async next() {
+    if (done) return null; done = true;
+    const name = state.playlists.find(p => p.id === pid)?.name || 'Inbox';
+    return (await loadItems(pid)).map(x => ({ ...x, why: 'Aus „' + name + '“', fromInbox: true }));
+  } };
+}
+
+function makeDeepGen(range) {
+  let artists = null, pool = [], rounds = 0;
+  const albumCache = new Map(), usedAlbums = new Set();
+  return { async next() {
+    if (!artists) {
+      let r = await api('GET', `/me/top/artists?limit=30&time_range=${range}`);
+      if (!r?.items?.length) r = await api('GET', '/me/top/artists?limit=30&time_range=long_term');
+      artists = r?.items || [];
+      if (!artists.length) throw new Error('Spotify kennt noch keine Top-Artists von dir – hör etwas mehr oder nimm eine andere Quelle');
+    }
+    if (!pool.length) { if (++rounds > 4) return null; pool = shuffle(artists); }
+    const out = [];
+    for (const a of pool.splice(0, 3)) {
+      if (!albumCache.has(a.id)) {
+        const r = await api('GET', `/artists/${a.id}/albums?include_groups=album,single&limit=10`);
+        albumCache.set(a.id, r?.items || []);
+      }
+      const albums = albumCache.get(a.id).filter(al => !usedAlbums.has(al.id));
+      if (!albums.length) continue;
+      const al = albums[Math.floor(Math.random() * albums.length)];
+      usedAlbums.add(al.id);
+      for (const t of pickN(await albumTracks(al), 2)) out.push({ t, why: `Weil du ${a.name} oft hörst` });
+    }
+    return out;
+  } };
+}
+
+function makeNewGen(days) {
+  let artists = null;
+  const cutoff = new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+  const seenAlbums = new Set();
+  return { async next() {
+    if (!artists) {
+      artists = [];
+      let url = '/me/following?type=artist&limit=50';
+      while (url) { const r = await api('GET', url); artists.push(...(r?.artists?.items || [])); url = r?.artists?.next; }
+      if (!artists.length) {   // Fallback: Top-Artists
+        const r = await api('GET', '/me/top/artists?limit=50&time_range=medium_term');
+        artists = r?.items || [];
+      }
+      if (!artists.length) throw new Error('Du folgst noch keinen Artists');
+      artists = shuffle(artists);
+    }
+    if (!artists.length) return null;
+    const out = [];
+    for (const a of artists.splice(0, 6)) {
+      const r = await api('GET', `/artists/${a.id}/albums?include_groups=album,single&limit=10`);
+      const recent = (r?.items || []).filter(al => (al.release_date || '').padEnd(10, '-01') >= cutoff && !seenAlbums.has(al.id));
+      for (const al of recent) {
+        seenAlbums.add(al.id);
+        const ts = await albumTracks(al);
+        for (const t of al.album_type === 'album' ? pickN(ts, 4) : ts)
+          out.push({ t, why: `Neu von ${a.name} · ${fmtDate(al.release_date)}` });
+      }
+    }
+    return out;
+  } };
+}
+
+function buildSearchQuery(c) {
+  const parts = [];
+  if (c.text.trim()) parts.push(c.text.trim());
+  if (c.genre.trim()) parts.push(`genre:"${c.genre.trim().replace(/"/g, '')}"`);
+  const yf = parseInt(c.yearFrom), yt = parseInt(c.yearTo);
+  if (yf && yt) parts.push(`year:${Math.min(yf, yt)}-${Math.max(yf, yt)}`);
+  else if (yf || yt) parts.push(`year:${yf || yt}`);
+  return parts.join(' ');
+}
+
+function makeFilterGen(c) {
+  const q = buildSearchQuery(c);
+  let offsets = null;
+  const why = [c.genre && 'Genre ' + c.genre, (c.yearFrom || c.yearTo) && 'Jahr ' + [c.yearFrom, c.yearTo].filter(Boolean).join('–'), c.text && '„' + c.text + '“'].filter(Boolean).join(' · ');
+  const fetchPage = async off => (await api('GET', `/search?type=track&limit=10&offset=${off}&q=${encodeURIComponent(q)}`))?.tracks;
+  return { async next() {
+    if (!offsets) {
+      const first = await fetchPage(0);
+      const total = Math.min(first?.total || 0, 1000);
+      offsets = [];
+      for (let o = 10; o < total; o += 10) offsets.push(o);
+      if (c.random) offsets = shuffle(offsets);
+      return (first?.items || []).map(t => ({ t, why: 'Filter: ' + why }));
+    }
+    if (!offsets.length) return null;
+    const page = await fetchPage(offsets.shift());
+    return (page?.items || []).filter(Boolean).map(t => ({ t, why: 'Filter: ' + why }));
+  } };
+}
+
+/* ---- Session ---- */
+async function startDiscover() {
+  const c = discSettings();
+  if (c.source === 'inbox' && !c.inbox) return toast('Wähle deine Inbox-Playlist');
+  if (c.source === 'filter' && !buildSearchQuery(c)) return toast('Gib mindestens einen Filter an');
+  if (!c.target) return toast('Wähle, wohin gemerkte Songs sollen');
+  if (c.target === '__new' && !c.newName.trim()) return toast('Gib der neuen Playlist einen Namen');
+  if (c.source === 'inbox' && c.inbox === c.target) return toast('Inbox und Ziel müssen verschiedene Playlists sein');
+  saveDiscCfg();
+  busy('Lade, was du schon hast …');
+  try {
+    // Bekannte Songs: Lieblingssongs + Ziel-Playlist (+ alles, was du mal abgelehnt hast)
+    const known = new Set(), knownIsrc = new Set();
+    const add = items => items.forEach(x => { known.add(x.t.uri); const i = x.t.external_ids?.isrc; if (i) knownIsrc.add(i); });
+    if (state.playlists.some(p => p.liked)) add(await loadItems(LIKED));
+    if (c.target !== '__new' && !isLiked(c.target)) add(await loadItems(c.target));
+    const gen = c.source === 'inbox' ? makeInboxGen(c.inbox)
+      : c.source === 'deep' ? makeDeepGen(c.range)
+      : c.source === 'new' ? makeNewGen(Number(c.days))
+      : makeFilterGen(c);
+    state.disc = { phase: 'swipe', cfg: { ...c }, gen, queue: [], pos: 0, history: [], known, knownIsrc, nope: nopeSet(),
+                   queued: new Set(), loading: false, exhausted: false, saved: 0, noped: 0, targetId: c.target === '__new' ? null : c.target };
+  } catch (e) { toast(e.message, 6000); busy(false); return; }
+  busy(false);
+  render();
+  refillDisc();
+}
+
+function discIsKnown(t) {
+  const d = state.disc, isrc = t.external_ids?.isrc;
+  return d.known.has(t.uri) || d.nope.has(t.uri) || d.queued.has(t.uri) || (isrc && d.knownIsrc.has(isrc)) || t.is_local;
+}
+
+async function refillDisc() {
+  const d = state.disc;
+  if (!d || d.loading || d.exhausted) return;
+  d.loading = true;
+  const hadTop = !!d.queue[d.pos];
+  try {
+    let rounds = 0;
+    while (state.disc === d && d.queue.length - d.pos < 8 && rounds++ < 8) {
+      const batch = await d.gen.next();
+      if (batch === null) { d.exhausted = true; break; }
+      const inboxKnown = [];
+      for (const x of batch) {
+        if (!x?.t?.uri) continue;
+        if (discIsKnown(x.t)) { if (x.fromInbox && !d.queued.has(x.t.uri)) inboxKnown.push(x.t.uri); continue; }
+        d.queued.add(x.t.uri);
+        if (x.t.external_ids?.isrc) d.knownIsrc.add(x.t.external_ids.isrc);
+        d.queue.push(x);
+      }
+      // Songs aus der Inbox, die du schon hast, gleich mit aufräumen
+      if (inboxKnown.length && d.cfg.removeSeen) removeItems(d.cfg.inbox, inboxKnown).catch(() => {});
+    }
+  } catch (e) { toast(e.message, 6000); d.exhausted = true; }
+  finally { d.loading = false; }
+  if (state.disc !== d || state.tab !== 'discover') return;
+  if (!hadTop || !$('.card.top')) render();
+  else if (!$('.card.under') && d.queue[d.pos + 1]) $('.stack')?.insertAdjacentHTML('afterbegin', cardHTML(d.queue[d.pos + 1], 'under', DISC_LABELS));
+  updateDiscStats();
+}
+
+let creatingTarget = null;
+async function discTargetId() {
+  const d = state.disc;
+  if (d.targetId) return d.targetId;
+  if (!creatingTarget) creatingTarget = api('POST', '/me/playlists', { name: d.cfg.newName.trim(), public: false, description: 'Entdeckt mit Playlist Cleaner' })
+    .then(p => { d.targetId = p.id; state.playlists.push(p); const c = discSettings(); c.target = p.id; saveDiscCfg(); return p.id; })
+    .finally(() => { creatingTarget = null; });
+  return creatingTarget;
+}
+
+function discDecide(kind) {
+  const d = state.disc, x = d.queue[d.pos]; if (!x) return;
+  const h = { pos: d.pos, kind, uri: x.t.uri, removedFromInbox: false };
+  d.history.push(h);
+  if (kind === 'keep') {
+    d.saved++; d.known.add(x.t.uri);
+    discTargetId().then(id => { h.target = id; return addItems(id, [x.t.uri]); })
+      .catch(e => toast('Speichern fehlgeschlagen: ' + e.message, 6000));
+  } else if (kind === 'trash') {
+    d.noped++; addNope(x.t.uri); d.nope.add(x.t.uri);
+  }
+  if (x.fromInbox && d.cfg.removeSeen && kind !== 'skip') {
+    h.removedFromInbox = true;
+    removeItems(d.cfg.inbox, [x.t.uri]).catch(() => {});
+  }
+  d.pos++;
+  render();
+  refillDisc();
+}
+
+async function discUndo() {
+  const d = state.disc, h = d?.history.pop();
+  if (!h) return toast('Nichts zum Rückgängigmachen');
+  d.pos = h.pos;
+  try {
+    if (h.kind === 'keep') { d.saved--; d.known.delete(h.uri); const id = h.target || d.targetId; if (id) await removeItems(id, [h.uri]); }
+    if (h.kind === 'trash') { d.noped--; removeNope(h.uri); d.nope.delete(h.uri); }
+    if (h.removedFromInbox) await addItems(d.cfg.inbox, [h.uri], 0);
+  } catch (e) { toast(e.message); }
+  render();
+}
+
+function updateDiscStats() {
+  const el = $('#discStats'); const d = state.disc;
+  if (el && d) el.textContent = `♥ ${d.saved} gemerkt · ✕ ${d.noped}${d.loading ? ' · lädt …' : ''}`;
+}
+
+/* ---- Views ---- */
+const SRC = {
+  inbox: ['📥', 'Discover-Inbox', 'Deine Kopie von Discover Weekly, Release Radar & Co.'],
+  deep: ['🎯', 'Deep Cuts', 'Unbekanntere Songs deiner meistgehörten Artists'],
+  new: ['🆕', 'Neuheiten', 'Neue Releases der Artists, denen du folgst'],
+  filter: ['🔎', 'Filter', 'Nach Genre, Jahr oder Suchbegriff stöbern']
+};
+
+function viewDiscSetup() {
+  const c = discSettings();
+  const own = state.playlists.filter(p => p.id !== state.trash?.id && !p.liked);
+  const opts = (list, val) => list.map(p => `<option value="${esc(p.id)}" ${val === p.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+  const targets = state.playlists.filter(p => p.id !== state.trash?.id);
+  let detail = '';
+  if (c.source === 'inbox') detail = `
+    <select data-cfg="inbox"><option value="">– Inbox-Playlist wählen –</option>${opts(own, c.inbox)}</select>
+    <p class="muted" style="font-size:13px;margin:8px 0 0">So füllst du sie: In der Spotify-App Discover Weekly (oder Release Radar, Daily Mix …) öffnen → <b>⋯</b> → <b>„Zu anderer Playlist hinzufügen“</b> → diese Playlist wählen.</p>
+    <div class="row"><input type="checkbox" id="dRm" data-cfg="removeSeen" ${c.removeSeen ? 'checked' : ''}><label for="dRm">Geswipte Songs aus der Inbox entfernen</label></div>`;
+  if (c.source === 'deep') detail = `
+    <div class="row"><label>Basierend auf</label><select data-cfg="range">
+      ${[['short_term', 'den letzten 4 Wochen'], ['medium_term', 'den letzten 6 Monaten'], ['long_term', 'allen Jahren']].map(([v, l]) => `<option value="${v}" ${c.range === v ? 'selected' : ''}>${l}</option>`).join('')}
+    </select></div>`;
+  if (c.source === 'new') detail = `
+    <div class="row"><label>Erschienen in</label><select data-cfg="days">
+      ${[[30, 'den letzten 30 Tagen'], [90, 'den letzten 3 Monaten'], [365, 'dem letzten Jahr']].map(([v, l]) => `<option value="${v}" ${Number(c.days) === v ? 'selected' : ''}>${l}</option>`).join('')}
+    </select></div>`;
+  if (c.source === 'filter') detail = `
+    <input type="text" data-cfg="genre" list="genres" value="${esc(c.genre)}" placeholder="Genre, z. B. indie rock" autocomplete="off">
+    <datalist id="genres">${GENRES.map(g => `<option value="${g}">`).join('')}</datalist>
+    <div class="row"><input type="text" data-cfg="yearFrom" inputmode="numeric" value="${esc(c.yearFrom)}" placeholder="Jahr von"><span>–</span><input type="text" data-cfg="yearTo" inputmode="numeric" value="${esc(c.yearTo)}" placeholder="bis"></div>
+    <input type="text" data-cfg="text" value="${esc(c.text)}" placeholder="Optional: Suchbegriff (z. B. „summer“ oder ein Artist)" autocomplete="off">
+    <div class="row"><input type="checkbox" id="dRand" data-cfg="random" ${c.random ? 'checked' : ''}><label for="dRand">Zufällig mischen statt nur die bekanntesten</label></div>`;
+  return reauthBanner() + `
+  <header class="top"><h1>Entdecken</h1></header>
+  <div class="box"><h3>Woher sollen die Songs kommen?</h3>
+    ${Object.entries(SRC).map(([k, [ic, name, sub]]) => `<label class="pick">
+      <input type="radio" name="dsrc" data-cfg="source" value="${k}" ${c.source === k ? 'checked' : ''}>
+      <div class="ph" style="display:grid;place-items:center;font-size:20px">${ic}</div>
+      <span class="grow"><b>${name}</b><small style="white-space:normal">${sub}</small></span></label>`).join('')}
+    <div style="margin-top:10px">${detail}</div>
+  </div>
+  <div class="box"><h3>Gemerkte Songs speichern in</h3>
+    <select data-cfg="target"><option value="">– Ziel wählen –</option>
+      <option value="__new" ${c.target === '__new' ? 'selected' : ''}>➕ Neue Playlist …</option>${opts(targets, c.target)}</select>
+    ${c.target === '__new' ? `<input type="text" data-cfg="newName" value="${esc(c.newName)}" placeholder="Name, z. B. Neu entdeckt" style="margin-top:10px">` : ''}
+    <p class="muted" style="font-size:13px;margin:8px 0 0">Songs, die schon in deinen Lieblingssongs oder im Ziel sind, und Songs, die du mal abgelehnt hast, werden übersprungen.</p>
+  </div>
+  <div class="sticky"><button class="primary" data-a="startDiscover">Los geht's</button></div>`;
+}
+
+function viewDiscSwipe() {
+  const d = state.disc, x = d.queue[d.pos], next = d.queue[d.pos + 1];
+  const [ic, name] = SRC[d.cfg.source];
+  const tName = d.cfg.target === '__new' ? d.cfg.newName : state.playlists.find(p => p.id === d.cfg.target)?.name;
+  const head = `<header class="top"><button class="icon ghost" data-a="discBack">‹</button><h1>${ic} ${name}</h1></header>
+    <div class="stats"><span id="discStats">♥ ${d.saved} gemerkt · ✕ ${d.noped}${d.loading ? ' · lädt …' : ''}</span><span>→ ${esc(tName || '')}</span></div>`;
+  if (!x) {
+    if (d.loading || !d.exhausted) return head + `<div class="stack"><div class="card placeholder"><div style="text-align:center"><span class="spin" style="display:inline-block"></span><p class="muted">Suche Songs für dich …</p></div></div></div>`;
+    return head + `<div class="center"><div style="font-size:48px">🎧</div><h2>Keine weiteren Vorschläge</h2>
+      <p class="muted">${d.saved} Song${d.saved === 1 ? '' : 's'} gemerkt. Probier eine andere Quelle oder andere Filter.</p>
+      <button class="primary" data-a="discBack">Neue Runde</button></div>`;
+  }
+  return head + `
+    <div class="stack">${next ? cardHTML(next, 'under', DISC_LABELS) : ''}${cardHTML(x, 'top', DISC_LABELS)}</div>
+    <div class="controls">
+      <button data-a="discUndo" title="Rückgängig (Z)">↶</button>
+      <button class="big no" data-a="fly" data-kind="trash" title="Nicht interessiert (←)">✕</button>
+      <button data-a="playCurrent" data-play-uri="${esc(x.t.uri)}" title="Reinhören (Leertaste)">▶</button>
+      <button class="big yes" data-a="fly" data-kind="keep" title="Merken (→)">♥</button>
+      <button data-a="fly" data-kind="skip" title="Weiter (↑)">⤴</button>
+    </div>
+    <p class="hint">${isMobile ? 'Rechts = merken · links = nie wieder zeigen · hoch = weiter' : 'Tastatur: → merken · ← nie wieder zeigen · ↑ weiter · Leertaste reinhören · Z rückgängig'}</p>`;
+}
+
+/* =========================================================
+   Papierkorb
+   ========================================================= */
+async function openTrash() {
+  state.trashView = { loading: true }; render();
+  try {
+    state.trashView = { items: state.trash ? await loadItems(state.trash.id) : [] };
+  } catch (e) { toast(e.message); state.trashView = { items: [] }; }
+  render();
+}
+
+async function restore(uri) {
+  const meta = LS.get('trash_meta', {});
+  const origins = meta[uri] || [];
+  if (!origins.length) return toast('Herkunft unbekannt – bitte manuell in die Playlist ziehen');
+  busy('Stelle wieder her …');
+  try {
+    for (const o of origins) {
+      const total = await playlistTotal(o.src);
+      await addItems(o.src, [uri], Math.min(o.pos ?? total, total));
+      const s = LS.get('session_' + o.src);
+      if (s) { s.decisions[uri] = 'keep'; LS.set('session_' + o.src, s); }
+      if (state.clean?.pid === o.src) state.clean = null;   // Deck neu laden lassen
+      const p = state.playlists.find(x => x.id === o.src);
+      if (p) { const c = p.items || p.tracks; if (c) c.total = (c.total || 0) + 1; }
+    }
+    await removeItems(state.trash.id, [uri]);
+    delete meta[uri]; LS.set('trash_meta', meta);
+    state.trashView.items = state.trashView.items.filter(x => x.t.uri !== uri);
+    toast('Wiederhergestellt in ' + origins.map(o => '„' + o.srcName + '“').join(', '));
+  } catch (e) { toast(e.message, 6000); }
+  finally { busy(false); render(); }
+}
+
+async function finalDelete(uris) {
+  busy('Lösche endgültig …');
+  try {
+    await removeItems(state.trash.id, uris);
+    const meta = LS.get('trash_meta', {});
+    uris.forEach(u => delete meta[u]); LS.set('trash_meta', meta);
+    const set = new Set(uris);
+    state.trashView.items = state.trashView.items.filter(x => !set.has(x.t.uri));
+    toast(uris.length > 1 ? `${uris.length} Songs endgültig gelöscht` : 'Endgültig gelöscht');
+  } catch (e) { toast(e.message, 6000); }
+  finally { busy(false); render(); }
+}
+
+/* =========================================================
+   Views
+   ========================================================= */
+function viewSetup() {
+  const id = LS.get('client_id') || '';
+  const isLocalhost = location.hostname === 'localhost';
+  return `
+  <header class="top"><h1>Einstellungen</h1></header>
+  ${isLocalhost ? `<div class="warn">Spotify erlaubt „localhost“ nicht. Öffne die App über <code>http://127.0.0.1:${esc(location.port)}${esc(location.pathname)}</code>.</div>` : ''}
+  <div class="box">
+    <h3>Einrichtung (einmalig)</h3>
+    <ol>
+      <li>Öffne das <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify Developer Dashboard</a> und klicke „Create app“.</li>
+      <li>Trage als Redirect URI genau das ein:<br><code>${esc(REDIRECT)}</code></li>
+      <li>Hake <b>Web API</b> und <b>Web Playback SDK</b> an und speichere.</li>
+      <li>Kopiere die <b>Client ID</b> und füge sie unten ein.</li>
+    </ol>
+    <p class="muted" style="margin:6px 0 0">Dein Account braucht Spotify Premium (Pflicht für Apps im Development Mode).</p>
+  </div>
+  <div class="box">
+    <h3>Client ID</h3>
+    <input type="text" id="cid" value="${esc(id)}" placeholder="z. B. 3f9a…" autocomplete="off" spellcheck="false">
+    <div class="btns">
+      <button data-a="saveCid">Speichern</button>
+      ${state.loggedIn ? `<button class="ghost" data-a="logout">Abmelden</button>` : `<button class="primary" data-a="login">Mit Spotify verbinden</button>`}
+    </div>
+    ${state.loggedIn ? `<p class="muted" style="margin:10px 0 0">Angemeldet als <b>${esc(state.me?.display_name || state.me?.id)}</b></p>` : ''}
+  </div>
+  ${state.loggedIn ? `
+  <div class="box">
+    <h3>Reinhören</h3>
+    <div class="row"><input type="checkbox" id="autoplay" data-a="setAutoplay" ${LS.get('autoplay', true) ? 'checked' : ''}><label for="autoplay">Nächsten Song automatisch abspielen, sobald du einmal auf ▶ gedrückt hast</label></div>
+    <div class="row"><label for="offset">Startpunkt</label>
+      <select id="offset" data-a="setOffset">
+        ${[0, 30, 60].map(s => `<option value="${s}" ${Number(LS.get('start_offset', 30)) === s ? 'selected' : ''}>${s === 0 ? 'Vom Anfang' : 'Ab Sekunde ' + s}</option>`).join('')}
+      </select></div>
+    <p class="muted" style="margin:0">${isMobile ? 'Am Handy spielt die Musik über deine Spotify-App. Öffne sie einmal kurz, damit sie als Gerät erkannt wird.' : 'Am Rechner spielt die Musik direkt hier im Browser.'}</p>
+  </div>
+  <div class="box">
+    <h3>Backups</h3>
+    <p class="muted" style="margin:0 0 8px">Vor jeder Änderung speichert die App die Song-Reihenfolge der Playlist (die letzten 3 pro Playlist).</p>
+    <button data-a="exportBackups">Backups als JSON herunterladen</button>
+  </div>` : ''}`;
+}
+
+function viewLogin() {
+  return `<div class="center">
+    <div style="font-size:56px">🃏</div>
+    <h1 style="margin:8px 0">Playlist Cleaner</h1>
+    <p class="muted">Swipe dich durch deine Playlists. Was weg soll, landet erst im Papierkorb.</p>
+    <button class="primary" data-a="login" style="margin-top:12px">Mit Spotify verbinden</button>
+    <p><button class="ghost" data-a="tab" data-tab="settings">Einstellungen</button></p>
+  </div>`;
+}
+
+function plThumb(p) {
+  if (p.liked) return `<div class="ph liked">♥</div>`;
+  return plImg(p) ? `<img src="${esc(plImg(p))}" alt="" loading="lazy">` : `<div class="ph"></div>`;
+}
+
+function reauthBanner() {
+  return state.needsReauth
+    ? `<div class="warn">Für Lieblingssongs und Entdecken braucht die App zusätzliche Berechtigungen. <button class="primary" data-a="login" style="margin-top:8px">Neu mit Spotify verbinden</button></div>`
+    : '';
+}
+
+function viewPicker(mode) {
+  const pls = state.playlists.filter(p => p.id !== state.trash?.id);
+  const action = mode === 'clean' ? 'openClean' : 'openDupes';
+  return reauthBanner() + `
+  <header class="top"><h1>${mode === 'clean' ? 'Aufräumen' : 'Duplikate finden'}</h1><button class="icon ghost" data-a="reload" title="Neu laden">↻</button></header>
+  ${mode === 'clean' ? `<div class="row"><label for="order">Reihenfolge</label>
+    <select id="order" data-a="setOrder">
+      ${[['orig', 'Wie in der Playlist'], ['shuffle', 'Zufällig'], ['oldest', 'Älteste zuerst'], ['newest', 'Neueste zuerst']]
+        .map(([v, l]) => `<option value="${v}" ${LS.get('order', 'orig') === v ? 'selected' : ''}>${l}</option>`).join('')}
+    </select></div>` : `<p class="muted">Findet exakte Kopien, denselben Song in anderer Veröffentlichung (z. B. Single vs. Album) und wahrscheinliche Duplikate.</p>`}
+  ${pls.length ? `<ul class="plist">${pls.map(p => {
+    const started = mode === 'clean' && LS.get('session_' + p.id);
+    return `<li data-a="${action}" data-id="${esc(p.id)}">
+      ${plThumb(p)}
+      <div><b>${esc(p.name)}${started ? '<span class="tag">angefangen</span>' : ''}</b><small>${countOf(p)} Songs</small></div></li>`;
+  }).join('')}</ul>` : `<p class="center muted">Keine eigenen Playlists gefunden.</p>`}`;
+}
+
+const CLEAN_LABELS = ['BEHALTEN', 'WEG', 'SPÄTER'];
+const DISC_LABELS = ['MERKEN', 'NEIN', 'WEITER'];
+function cardHTML(x, cls, labels = CLEAN_LABELS) {
+  const t = x.t, year = (t.album?.release_date || '').slice(0, 4);
+  return `<div class="card ${cls}">
+    ${coverOf(t) ? `<img class="cover" src="${esc(coverOf(t))}" alt="" draggable="false">` : `<div class="cover"></div>`}
+    <span class="stamp keep">${labels[0]}</span><span class="stamp trash">${labels[1]}</span><span class="stamp skip">${labels[2]}</span>
+    <div class="info">
+      <h2>${esc(t.name)}</h2>
+      <p>${esc(artistsOf(t))}</p>
+      <small>${esc(t.album?.name || '')}${year ? ' · ' + year : ''}${t.duration_ms ? ' · ' + fmtDur(t.duration_ms) : ''}</small>
+      ${x.why ? `<small class="why">${esc(x.why)}</small>` : x.added_at ? `<small>hinzugefügt am ${fmtDate(x.added_at)}</small>` : ''}
+    </div></div>`;
+}
+
+function viewSwipe() {
+  const c = state.clean;
+  const vals = Object.values(c.decisions);
+  const nKeep = vals.filter(v => v === 'keep').length, nTrash = vals.filter(v => v === 'trash').length, nSkip = vals.filter(v => v === 'skip').length;
+  const decided = c.deck.filter(x => c.decisions[x.t.uri]).length;
+  const item = c.deck[c.pos], next = c.deck[firstUndecided(c.pos + 1)];
+  const head = `
+    <header class="top"><button class="icon ghost" data-a="closeClean">‹</button><h1>${esc(c.name)}</h1></header>
+    <div class="progress"><i style="width:${c.deck.length ? decided / c.deck.length * 100 : 100}%"></i></div>
+    <div class="stats"><span>${decided} / ${c.deck.length}</span><span>♥ ${nKeep} · 🗑 ${nTrash} · ⤴ ${nSkip}</span></div>`;
+  const commit = `<div class="commitbar"><button class="danger" data-a="openCommit" ${nTrash ? '' : 'disabled'}>🗑 ${nTrash} in den Papierkorb verschieben</button></div>`;
+  if (!item) return head + `
+    <div class="center"><div style="font-size:48px">🎉</div><h2>Alles durchgeswiped!</h2>
+    <p class="muted">${nTrash ? 'Verschiebe die markierten Songs jetzt in den Papierkorb.' : 'Nichts markiert – die Playlist bleibt, wie sie ist.'}</p>
+    ${nSkip ? `<p><button data-a="retrySkipped">⤴ ${nSkip} übersprungene nochmal ansehen</button></p>` : ''}
+    <p><button class="ghost" data-a="restartClean">Von vorne</button></p></div>` + commit;
+  return head + `
+    <div class="stack">${next ? cardHTML(next, 'under') : ''}${cardHTML(item, 'top')}</div>
+    <div class="controls">
+      <button data-a="undo" title="Rückgängig (Z)">↶</button>
+      <button class="big no" data-a="fly" data-kind="trash" title="Weg (←)">✕</button>
+      <button data-a="playCurrent" data-play-uri="${esc(item.t.uri)}" title="Reinhören (Leertaste)">▶</button>
+      <button class="big yes" data-a="fly" data-kind="keep" title="Behalten (→)">♥</button>
+      <button data-a="fly" data-kind="skip" title="Später (↑)">⤴</button>
+    </div>
+    ${isMobile ? '' : `<p class="hint">Tastatur: ← weg · → behalten · ↑ später · Leertaste reinhören · Z rückgängig</p>`}
+    ${commit}`;
+}
+
+function viewDupes() {
+  const d = state.dup;
+  const head = `<header class="top"><button class="icon ghost" data-a="closeDupes">‹</button><h1>${esc(d.name)}</h1></header>`;
+  if (!d.groups.length) return head + `<div class="center"><div style="font-size:48px">✨</div><h2>Keine Duplikate gefunden</h2><p class="muted">${d.items.length} Songs geprüft.</p></div>`;
+  const label = { exact: 'Exakte Kopie', isrc: 'Gleiche Aufnahme', fuzzy: 'Wahrscheinlich gleich' };
+  const n = d.on.filter(Boolean).length;
+  return head + `<p class="muted">${d.groups.length} Gruppe${d.groups.length > 1 ? 'n' : ''} gefunden. Wähle pro Gruppe, welche Version bleibt. „Wahrscheinlich gleich“ ist standardmäßig nicht ausgewählt – bitte erst reinhören.</p>
+  ${d.groups.map((g, gi) => `<section class="grp">
+    <label><input type="checkbox" data-a="dupToggle" data-g="${gi}" ${d.on[gi] ? 'checked' : ''}><span class="badge ${g.type}">${label[g.type]}</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(d.items[g.idx[0]].t.name)}</span></label>
+    <ul>${g.idx.map(i => { const x = d.items[i], t = x.t, year = (t.album?.release_date || '').slice(0, 4); return `<li>
+      <label><input type="radio" name="k${gi}" data-a="dupKeep" data-g="${gi}" data-i="${i}" ${d.keep[gi] === i ? 'checked' : ''}>
+        ${coverOf(t, true) ? `<img src="${esc(coverOf(t, true))}" alt="" loading="lazy">` : '<img alt="">'}
+        <span class="t"><b>${esc(t.name)}</b><small>${esc(artistsOf(t))} · ${esc(t.album?.name || '')}${year ? ' (' + year + ')' : ''} · ${fmtDur(t.duration_ms)}</small><small>Pos. ${x.index + 1} · seit ${fmtDate(x.added_at)}</small></span>
+      </label>
+      <button class="icon" data-a="playIdx" data-src="dup" data-i="${i}" data-play-uri="${esc(t.uri)}">▶</button></li>`; }).join('')}</ul>
+  </section>`).join('')}
+  <div class="sticky"><button class="danger" data-a="openDupCommit" ${n ? '' : 'disabled'}>${n} Gruppe${n === 1 ? '' : 'n'} bereinigen</button></div>`;
+}
+
+function viewTrash() {
+  const v = state.trashView;
+  const head = `<header class="top"><h1>Papierkorb</h1><button class="icon ghost" data-a="reloadTrash" title="Neu laden">↻</button></header>`;
+  if (!v || v.loading) return head + `<div class="center"><span class="spin" style="display:inline-block"></span></div>`;
+  if (!v.items.length) return head + `<div class="center"><div style="font-size:48px">🧺</div><h2>Leer</h2><p class="muted">Aussortierte Songs landen hier in der Playlist „${esc(TRASH_NAME)}“.</p></div>`;
+  const meta = LS.get('trash_meta', {});
+  return head + `<p class="muted">${v.items.length} Song${v.items.length > 1 ? 's' : ''}. Sie sind schon aus ihren Playlists entfernt. „Endgültig löschen“ nimmt sie auch aus dem Papierkorb.</p>
+  ${v.items.map((x, i) => { const t = x.t, from = (meta[t.uri] || []).map(o => o.srcName).join(', '); return `<div class="trow">
+    ${coverOf(t, true) ? `<img src="${esc(coverOf(t, true))}" alt="" loading="lazy">` : '<img alt="">'}
+    <div class="grow"><b>${esc(t.name)}</b><small>${esc(artistsOf(t))}</small><small>${from ? 'aus ' + esc(from) : 'Herkunft unbekannt'}</small></div>
+    <button class="icon" data-a="playIdx" data-src="trash" data-i="${i}" data-play-uri="${esc(t.uri)}">▶</button>
+    <button class="icon" data-a="restore" data-uri="${esc(t.uri)}" title="Wiederherstellen">↩</button>
+    <button class="icon" data-a="finalDelete" data-uri="${esc(t.uri)}" title="Endgültig löschen">✕</button>
+  </div>`; }).join('')}
+  <div class="sticky"><button class="danger" data-a="askDeleteAll">Alle ${v.items.length} endgültig löschen</button></div>`;
+}
+
+function render() {
+  const app = $('#app');
+  $('#tabs').classList.toggle('hidden', !state.loggedIn);
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
+  if (!state.loggedIn && state.tab !== 'settings') { app.innerHTML = LS.get('client_id') ? viewLogin() : viewSetup(); return; }
+  switch (state.tab) {
+    case 'clean': app.innerHTML = state.clean ? viewSwipe() : viewPicker('clean'); break;
+    case 'dupes': app.innerHTML = state.dup ? viewDupes() : viewPicker('dupes'); break;
+    case 'merge': app.innerHTML = viewMerge();
+      if (state.merge?.q) { const q = state.merge.q; document.querySelectorAll('.pick[data-name]').forEach(el => { el.style.display = el.dataset.name.includes(q) ? '' : 'none'; }); document.querySelectorAll('.box details').forEach(d => d.open = true); }
+      break;
+    case 'trash': app.innerHTML = viewTrash(); break;
+    case 'discover': app.innerHTML = state.disc?.phase === 'swipe' ? viewDiscSwipe() : viewDiscSetup(); break;
+    default: app.innerHTML = viewSetup();
+  }
+  updatePlayBtns();
+  const item = currentSwipeItem();
+  if (item) {
+    const el = $('.card.top'); if (el) bindCard(el);
+    if (player.wanted && LS.get('autoplay', true) && player.current !== item.t.uri) play(item.t);
+  }
+}
+
+function currentSwipeItem() {
+  if (state.tab === 'clean' && state.clean) return state.clean.deck[state.clean.pos];
+  if (state.tab === 'discover' && state.disc?.phase === 'swipe') return state.disc.queue[state.disc.pos];
+  return null;
+}
+
+function showTab(tab) {
+  state.tab = tab;
+  if (tab === 'trash') return openTrash();
+  render();
+  window.scrollTo(0, 0);
+}
+
+/* =========================================================
+   Events
+   ========================================================= */
+const actions = {
+  login, logout,
+  tab: d => showTab(d.tab),
+  saveCid: () => {
+    const v = $('#cid').value.trim();
+    if (!/^[0-9a-f]{32}$/i.test(v)) return toast('Das sieht nicht nach einer Client ID aus (32 Zeichen)');
+    LS.set('client_id', v); toast('Gespeichert'); render();
+  },
+  setAutoplay: (d, el) => LS.set('autoplay', el.checked),
+  reload: async () => { busy('Lade Playlists …'); try { await loadPlaylists(); } catch (e) { toast(e.message); } busy(false); render(); },
+  reloadTrash: () => openTrash(),
+  openClean: d => openClean(d.id),
+  closeClean: () => { state.clean = null; render(); },
+  fly: d => fly(d.kind),
+  undo,
+  playCurrent: () => { const it = currentSwipeItem(); if (it) togglePlay(it.t); },
+  openCommit, commitClean, retrySkipped, restartClean,
+  closeModal: () => modal(null),
+  openDupes: d => openDupes(d.id),
+  closeDupes: () => { state.dup = null; render(); },
+  dupToggle: (d, el) => { state.dup.on[+d.g] = el.checked; render(); },
+  dupKeep: d => { state.dup.keep[+d.g] = +d.i; },
+  openDupCommit, applyDupes,
+  mergeSrc: (d, el) => {
+    const m = mergeState();
+    m.sources = el.checked ? [...new Set([...m.sources, d.id])] : m.sources.filter(x => x !== d.id);
+    render();
+  },
+  mergeOpt: (d, el) => { mergeState()[d.k] = el.checked; render(); },
+  previewMerge, runMerge,
+  startDiscover, discUndo,
+  discBack: () => { state.disc = null; render(); window.scrollTo(0, 0); },
+  playIdx: d => { const list = d.src === 'dup' ? state.dup.items : state.trashView.items; const x = list[+d.i]; if (x) togglePlay(x.t); },
+  restore: d => restore(d.uri),
+  finalDelete: d => finalDelete([d.uri]),
+  askDeleteAll: () => modal(`<h3>Papierkorb leeren?</h3><p class="muted">Alle ${state.trashView.items.length} Songs werden aus „${esc(TRASH_NAME)}“ entfernt. Das kannst du in der App nicht rückgängig machen.</p>
+    <div class="btns"><button class="ghost" data-a="closeModal">Abbrechen</button><button class="danger" data-a="deleteAll">Endgültig löschen</button></div>`),
+  deleteAll: () => { modal(null); finalDelete(state.trashView.items.map(x => x.t.uri)); },
+  exportBackups: () => {
+    const blob = new Blob([JSON.stringify({ exported: new Date().toISOString(), backups: LS.get('backups', {}), trash_meta: LS.get('trash_meta', {}) }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'playlist-cleaner-backup-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+};
+
+document.addEventListener('click', e => {
+  const tabBtn = e.target.closest('#tabs button');
+  if (tabBtn) return showTab(tabBtn.dataset.tab);
+  if (e.target.id === 'modal') return modal(null);
+  const el = e.target.closest('[data-a]');
+  if (!el || el.tagName === 'SELECT') return;
+  const fn = actions[el.dataset.a];
+  if (fn) fn(el.dataset, el, e);
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'order') LS.set('order', e.target.value);
+  if (e.target.id === 'offset') LS.set('start_offset', Number(e.target.value));
+  if (e.target.id === 'mergeTarget') { const m = mergeState(); m.target = e.target.value; m.sources = m.sources.filter(x => x !== m.target); render(); }
+});
+function setCfg(el) {
+  const c = discSettings(), k = el.dataset.cfg;
+  if (el.type === 'checkbox') c[k] = el.checked;
+  else if (el.type === 'radio') { if (el.checked) c[k] = el.value; }
+  else c[k] = el.value;
+  saveDiscCfg();
+  return k;
+}
+document.addEventListener('change', e => {
+  if (!e.target.dataset?.cfg) return;
+  const k = setCfg(e.target);
+  if (['source', 'target'].includes(k)) render();
+});
+document.addEventListener('input', e => {
+  if (e.target.dataset?.cfg && e.target.type === 'text') setCfg(e.target);
+  if (e.target.id === 'mergeName') mergeState().newName = e.target.value;
+  if (e.target.id === 'mergeFilter') {
+    const q = mergeState().q = e.target.value.toLowerCase().trim();
+    document.querySelectorAll('.pick[data-name]').forEach(el => { el.style.display = !q || el.dataset.name.includes(q) ? '' : 'none'; });
+    if (q) document.querySelectorAll('.box details').forEach(d => d.open = true);
+  }
+});
+document.addEventListener('keydown', e => {
+  if (!currentSwipeItem() && !(state.tab === 'clean' && state.clean)) return;
+  if ($('#modal').classList.contains('on')) return;
+  if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+  const u = state.tab === 'discover' ? discUndo : undo;
+  const map = { ArrowRight: () => fly('keep'), ArrowLeft: () => fly('trash'), ArrowUp: () => fly('skip'), z: u, Z: u, Backspace: u, ' ': actions.playCurrent };
+  if (map[e.key]) { e.preventDefault(); map[e.key](); }
+});
+
+/* =========================================================
+   Start
+   ========================================================= */
+(async function boot() {
+  try { await handleCallback(); }
+  catch (e) { toast('Login fehlgeschlagen: ' + e.message, 6000); }
+  if (LS.get('tokens')) {
+    busy('Lade Playlists …');
+    try {
+      await loadMe(); await loadPlaylists();
+      state.loggedIn = true; initSDK();
+    } catch (e) {
+      toast(e.status === 403
+        ? 'Spotify verweigert den Zugriff (403). Ist dein Account Premium und in der App unter „User Management“ eingetragen?'
+        : e.message, 8000);
+    } finally { busy(false); }
+  }
+  if (!LS.get('client_id')) state.tab = 'settings';
+  render();
+})();
+</script>
+</body>
+</html>
