@@ -70,6 +70,14 @@ button:disabled{opacity:.4;cursor:default}
 #tabs button{flex:1;max-width:110px;min-width:0;border:0;background:none;border-radius:12px;padding:6px 2px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
 #tabs button span{font-size:20px;line-height:1.1}
 #tabs button.on{color:var(--text)}
+#embedWrap{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(68px + env(safe-area-inset-bottom));width:min(520px,100% - 16px);display:none;align-items:center;gap:6px;z-index:6}
+body.embed-on #embedWrap{display:flex}
+body.embed-on .stack{height:min(calc(100vh - 400px),480px)}
+body.embed-on #toast{bottom:calc(160px + env(safe-area-inset-bottom))}
+body.embed-on #app{padding-bottom:calc(180px + env(safe-area-inset-bottom))}
+#embedWrap .slot{flex:1;min-width:0;height:80px;border-radius:12px;overflow:hidden;background:#282828}
+#embedWrap .slot iframe{display:block;border:0;border-radius:12px}
+#embedWrap button{padding:6px 10px;background:rgba(28,28,31,.9)}
 #toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#2b2b31;color:var(--text);padding:10px 16px;border-radius:12px;max-width:90vw;opacity:0;transition:.25s;pointer-events:none;z-index:30;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 #busy{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;place-items:center;z-index:40}
@@ -130,6 +138,7 @@ a{color:var(--green)}
   <button data-tab="trash"><span>🗑</span>Papierkorb</button>
   <button data-tab="settings"><span>⚙️</span>Einstellungen</button>
 </nav>
+<div id="embedWrap"><div class="slot"></div><button class="icon" data-a="closeEmbed" title="Player schließen">✕</button></div>
 <div id="toast"></div>
 <div id="busy"><div><span class="spin"></span><span id="busytext">Lädt …</span></div></div>
 <div id="modal"><div class="sheet"></div></div>
@@ -484,28 +493,96 @@ function initSDK() {
 async function pickDevice() {
   if (player.deviceId) return player.deviceId;
   const d = await api('GET', '/me/player/devices');
-  const list = d?.devices || [];
+  const list = (d?.devices || []).filter(x => !x.is_restricted);
   const dev = list.find(x => x.is_active) || list.find(x => x.type === 'Smartphone') || list[0];
   return dev?.id || null;
 }
 
+/* Wiedergabe auf einem Spotify-Gerät (Browser am Rechner oder Spotify-App).
+   Schläft das Gerät (404), wird die Wiedergabe erst dorthin übertragen und nochmal versucht. */
+async function playOnDevice(t) {
+  if (player.sdk && !player.activated) { try { await player.sdk.activateElement(); } catch {} player.activated = true; }
+  const dev = await pickDevice();
+  if (!dev) { const e = new Error('Kein Spotify-Gerät gefunden – öffne die Spotify-App und spiel kurz irgendeinen Song an'); e.noDevice = true; throw e; }
+  const off = Number(LS.get('start_offset', 30)) * 1000;
+  const body = { uris: [t.uri], position_ms: Math.max(0, Math.min(off, (t.duration_ms || 0) - 15000)) };
+  const url = `/me/player/play?device_id=${encodeURIComponent(dev)}`;
+  try { await api('PUT', url, body); }
+  catch (e) {
+    if (e.status !== 404) throw e;
+    await api('PUT', '/me/player', { device_ids: [dev], play: false }).catch(() => {});
+    await sleep(800);
+    await api('PUT', url, body);
+  }
+}
+
+/* Spotify-Embed-Player als Fallback: braucht kein aktives Gerät.
+   Ohne Spotify-Login im Browser spielt er eine 30-Sekunden-Vorschau. */
+const embed = { api: null, apiPromise: null, ctrl: null, uri: null, pendingPlay: false };
+function loadEmbedApi() {
+  if (embed.apiPromise) return embed.apiPromise;
+  embed.apiPromise = new Promise((resolve, reject) => {
+    window.onSpotifyIframeApiReady = api => { embed.api = api; resolve(api); };
+    const s = document.createElement('script');
+    s.src = 'https://open.spotify.com/embed/iframe-api/v1'; s.async = true;
+    s.onerror = () => { embed.apiPromise = null; reject(new Error('Spotify-Player konnte nicht geladen werden')); };
+    document.body.appendChild(s);
+  });
+  return embed.apiPromise;
+}
+
+async function embedPlay(t) {
+  const api = embed.api || await loadEmbedApi();
+  document.body.classList.add('embed-on');
+  player.current = t.uri; player.wanted = true; player.mode = 'embed';
+  if (!embed.ctrl) {
+    const host = document.createElement('div');
+    $('#embedWrap .slot').appendChild(host);
+    embed.uri = t.uri; embed.pendingPlay = true;
+    api.createController(host, { uri: t.uri, width: '100%', height: 80 }, ctrl => {
+      embed.ctrl = ctrl;
+      ctrl.addListener('ready', () => { if (embed.pendingPlay) { embed.pendingPlay = false; try { ctrl.play(); } catch {} } });
+      ctrl.addListener('playback_update', e => {
+        if (player.mode !== 'embed') return;
+        player.playing = !e.data.isPaused && e.data.playingURI === player.current;
+        updatePlayBtns();
+      });
+    });
+    return;
+  }
+  if (embed.uri !== t.uri) { embed.uri = t.uri; embed.pendingPlay = true; embed.ctrl.loadUri(t.uri); }
+  try { embed.ctrl.play(); } catch {}
+}
+
+function closeEmbed() {
+  try { embed.ctrl?.pause(); } catch {}
+  player.mode = null;   // nächstes ▶ versucht wieder die Spotify-App
+  document.body.classList.remove('embed-on');
+  player.playing = false; player.wanted = false; updatePlayBtns();
+}
+
 async function play(t) {
+  const mode = LS.get('play_mode', 'auto');
+  if (mode === 'embed' || (mode === 'auto' && player.mode === 'embed')) return embedPlay(t).catch(e => toast(e.message));
   try {
-    if (player.sdk && !player.activated) { try { await player.sdk.activateElement(); } catch {} player.activated = true; }
-    const dev = await pickDevice();
-    if (!dev) return toast('Kein Wiedergabegerät gefunden – öffne die Spotify-App und spiel kurz irgendeinen Song an', 5000);
-    const off = Number(LS.get('start_offset', 30)) * 1000;
-    const pos = Math.max(0, Math.min(off, (t.duration_ms || 0) - 15000));
-    await api('PUT', `/me/player/play?device_id=${encodeURIComponent(dev)}`, { uris: [t.uri], position_ms: pos });
-    player.current = t.uri; player.playing = true; player.wanted = true;
-  } catch (e) { toast(e.message); }
+    await playOnDevice(t);
+    if (player.mode === 'embed') { try { embed.ctrl?.pause(); } catch {} document.body.classList.remove('embed-on'); }
+    player.mode = 'device'; player.current = t.uri; player.playing = true; player.wanted = true;
+  } catch (e) {
+    if (mode === 'auto' && (e.noDevice || e.status === 404 || e.status === 403 || e.status === 502)) {
+      if (!player.fallbackNoted) { toast('Keine aktive Spotify-App gefunden – ich spiele die Vorschau hier im Player. Falls nichts startet: einmal unten auf ▶ tippen.', 6000); player.fallbackNoted = true; }
+      return embedPlay(t).catch(err => toast(err.message));
+    }
+    toast(e.message, 5000);
+  }
   updatePlayBtns();
 }
 
 async function pause() {
   player.wanted = false; player.playing = false; updatePlayBtns();
   try {
-    if (player.sdk && player.deviceId) await player.sdk.pause();
+    if (player.mode === 'embed') embed.ctrl?.pause();
+    else if (player.sdk && player.deviceId) await player.sdk.pause();
     else await api('PUT', '/me/player/pause');
   } catch (e) { /* schon pausiert */ }
 }
@@ -1277,7 +1354,13 @@ function viewSetup() {
       <select id="offset" data-a="setOffset">
         ${[0, 30, 60].map(s => `<option value="${s}" ${Number(LS.get('start_offset', 30)) === s ? 'selected' : ''}>${s === 0 ? 'Vom Anfang' : 'Ab Sekunde ' + s}</option>`).join('')}
       </select></div>
-    <p class="muted" style="margin:0">${isMobile ? 'Am Handy spielt die Musik über deine Spotify-App. Öffne sie einmal kurz, damit sie als Gerät erkannt wird.' : 'Am Rechner spielt die Musik direkt hier im Browser.'}</p>
+    <div class="row"><label for="pmode">Wiedergabe</label>
+      <select id="pmode">
+        ${[['auto', 'Automatisch'], ['app', 'Nur über Spotify-App / Browser'], ['embed', 'Immer Vorschau-Player in der App']].map(([v, l]) => `<option value="${v}" ${LS.get('play_mode', 'auto') === v ? 'selected' : ''}>${l}</option>`).join('')}
+      </select></div>
+    <p class="muted" style="margin:0">${isMobile
+      ? '„Automatisch“: Läuft die Spotify-App im Hintergrund, spielt der ganze Song dort. Sonst öffnet sich unten ein Vorschau-Player (30 Sekunden), der ohne Spotify-App funktioniert.'
+      : 'Am Rechner spielt die Musik direkt hier im Browser.'}</p>
   </div>
   <div class="box">
     <h3>Backups</h3>
@@ -1474,7 +1557,7 @@ const actions = {
   },
   mergeOpt: (d, el) => { mergeState()[d.k] = el.checked; render(); },
   previewMerge, runMerge,
-  startDiscover, discUndo,
+  startDiscover, discUndo, closeEmbed,
   discBack: () => { state.disc = null; render(); window.scrollTo(0, 0); },
   playIdx: d => { const list = d.src === 'dup' ? state.dup.items : state.trashView.items; const x = list[+d.i]; if (x) togglePlay(x.t); },
   restore: d => restore(d.uri),
@@ -1502,6 +1585,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   if (e.target.id === 'order') LS.set('order', e.target.value);
   if (e.target.id === 'offset') LS.set('start_offset', Number(e.target.value));
+  if (e.target.id === 'pmode') { LS.set('play_mode', e.target.value); if (e.target.value === 'embed') loadEmbedApi().catch(() => {}); }
   if (e.target.id === 'mergeTarget') { const m = mergeState(); m.target = e.target.value; m.sources = m.sources.filter(x => x !== m.target); render(); }
 });
 function setCfg(el) {
@@ -1546,6 +1630,7 @@ document.addEventListener('keydown', e => {
     try {
       await loadMe(); await loadPlaylists();
       state.loggedIn = true; initSDK();
+      if (isMobile && LS.get('play_mode', 'auto') !== 'app') loadEmbedApi().catch(() => {});
     } catch (e) {
       toast(e.status === 403
         ? 'Spotify verweigert den Zugriff (403). Ist dein Account Premium und in der App unter „User Management“ eingetragen?'

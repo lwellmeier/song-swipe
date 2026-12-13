@@ -50,7 +50,10 @@ Am Handy brauchst du eine HTTPS-Adresse. Am einfachsten geht das mit GitHub Page
 2. Trag die Pages-Adresse, z. B. `https://deinname.github.io/playlist-cleaner/`, als **zusätzliche** Redirect URI im Dashboard ein.
 3. Öffne die Adresse am Handy, wähle „Zum Home-Bildschirm hinzufügen“ und trag die Client ID dort noch einmal ein.
 
-Zum Reinhören öffnest du einmal kurz die Spotify-App, damit sie als Wiedergabegerät erkannt wird.
+**Reinhören am Handy:** Unter Einstellungen → Wiedergabe gibt es drei Modi:
+- **Automatisch** (Standard): Ist die Spotify-App kürzlich gelaufen, spielt der ganze Song dort. Schläft sie, weckt die App sie über eine Wiedergabe-Übertragung. Klappt auch das nicht, öffnet sich unten ein eingebetteter Spotify-Player mit einer 30-Sekunden-Vorschau. Ein Mal auf ▶ im Player tippen schaltet den Ton frei, danach läuft es automatisch weiter.
+- **Nur Spotify-App / Browser**: kein Vorschau-Player
+- **Immer Vorschau-Player**: ohne Spotify-App, am schnellsten beim Swipen
 
 ## Bekannte Einschränkungen
 
